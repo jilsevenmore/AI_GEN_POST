@@ -181,6 +181,7 @@ async def run_generation_job(
             instagram_post_type=db_job.instagram_post_type,
             instagram_cover_image_url=db_job.instagram_cover_image_url,
             aspect_ratios=db_job.aspect_ratios or [],
+            platform_aspect_ratios=getattr(db_job, "platform_aspect_ratios", None) or {},
             generate_image=db_job.generate_image,
         )
         

@@ -183,17 +183,19 @@ class ModelRouter:
                 return True
             return False
     
-    def _create_chat_model(self, config: ModelConfig) -> ChatOpenAI:
+    def _create_chat_model(self, config: ModelConfig, require_json: bool = False) -> ChatOpenAI:
         """Create a LangChain ChatOpenAI instance (works for OpenRouter too)."""
+        model_kwargs: Dict[str, Any] = {}
+        if require_json and config.supports_json:
+            model_kwargs["response_format"] = {"type": "json_object"}
+
         return ChatOpenAI(
             model=config.name,
             api_key=config.api_key,
             base_url=config.base_url,
             temperature=config.temperature,
             max_tokens=config.max_tokens,
-            model_kwargs={
-                "response_format": {"type": "json_object"} if config.supports_json else None,
-            } if config.supports_json else {},
+            model_kwargs=model_kwargs,
         )
     
     async def ainvoke(
@@ -340,6 +342,7 @@ class ModelRouter:
             "timeout", "timed out",
             "json", "parse", "decoding",
             "context length", "max tokens",
+            "empty", "degenerate",
         ]
         return any(indicator in error_str for indicator in fallback_indicators)
     
@@ -351,16 +354,29 @@ class ModelRouter:
         require_tools: bool,
     ) -> ChatResult:
         """Try a specific model with timeout."""
-        model = self._create_chat_model(config)
+        model = self._create_chat_model(config, require_json=require_json)
         
         # Add timeout via asyncio
         import asyncio
+        import json as _json
         try:
             # ainvoke returns AIMessage in newer LangChain, wrap in ChatResult for compatibility
             response = await asyncio.wait_for(
                 model.ainvoke(messages),
                 timeout=60.0,  # 60 second timeout
             )
+            content_text = (getattr(response, "content", "") or "").strip()
+            if not content_text:
+                raise ValueError(f"Model {config.name} returned empty response")
+            if not require_json and content_text.startswith("{") and content_text.endswith("}"):
+                try:
+                    parsed = _json.loads(content_text)
+                    if isinstance(parsed, dict) and not any(
+                        isinstance(v, str) and v.strip() for v in parsed.values()
+                    ):
+                        raise ValueError(f"Model {config.name} returned degenerate JSON response: {content_text}")
+                except _json.JSONDecodeError:
+                    pass
             # Wrap AIMessage in ChatResult format expected by nodes
             return ChatResult(generations=[ChatGeneration(message=response)])
         except asyncio.TimeoutError:

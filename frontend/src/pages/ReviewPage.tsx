@@ -4,12 +4,11 @@ import { useState, useEffect } from 'react'
 import { 
   ArrowLeft, CheckCircle, RotateCcw, Image, 
   Loader2, AlertCircle, ChevronDown, ChevronUp,
-  Copy, Hash, Layout, Send, X
+  Copy, Hash, Layout, Send, X, Sparkles
 } from 'lucide-react'
-import { useReview, useRegenerate, useApprove, createInitialEditedTexts } from '../hooks/useReview'
+import { useReview, useRegenerate, useRegeneratePlatformText, useApprove, createInitialEditedTexts } from '../hooks/useReview'
 import type { RegenerateRequest, ApproveRequest, Platform, PlatformContent, JobStatus } from '../api/types'
 import clsx from 'clsx'
-import { format } from 'date-fns'
 import { SEO } from '../components/SEO'
 import { useToast } from '../components/Toast'
 import { jobsApi } from '../api/services'
@@ -37,6 +36,7 @@ export function ReviewPage() {
   const queryClient = useQueryClient()
   const { toast } = useToast()
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null)
+  const [platformImageIds, setPlatformImageIds] = useState<Partial<Record<Platform, string>>>({})
   const [editedTexts, setEditedTexts] = useState<Record<Platform, string>>({
     instagram: '',
     facebook: '',
@@ -44,7 +44,9 @@ export function ReviewPage() {
   })
   const [showRegenerate, setShowRegenerate] = useState(false)
   const [regenerateFeedback, setRegenerateFeedback] = useState('')
-  const [scheduleAt, setScheduleAt] = useState<Date | null>(null)
+  const [regenPromptPlatform, setRegenPromptPlatform] = useState<Platform | null>(null)
+  const [platformFeedbacks, setPlatformFeedbacks] = useState<Partial<Record<Platform, string>>>({})
+  const [regeneratingPlatform, setRegeneratingPlatform] = useState<Platform | null>(null)
 
   // Handle undefined jobId
   const jobIdString = jobId ?? null
@@ -65,6 +67,7 @@ export function ReviewPage() {
   } = useReview(jobIdString)
 
   const regenerateMutation = useRegenerate(jobIdString)
+  const regeneratePlatformTextMutation = useRegeneratePlatformText(jobIdString)
   const approveMutation = useApprove(jobIdString)
   const [isRetrying, setIsRetrying] = useState(false)
 
@@ -84,12 +87,27 @@ export function ReviewPage() {
 
   const content = review?.content
 
-  // Initialize selected image
+  // Initialize selected image and per-platform kept images
   useEffect(() => {
-    if (content && !selectedImageId && content.primary_image_id) {
-      setSelectedImageId(content.primary_image_id)
+    if (!content) return
+    if (!selectedImageId) {
+      const initialId = content.primary_image_id || content.image_variants[0]?.id || null
+      if (initialId) setSelectedImageId(initialId)
     }
-  }, [content, selectedImageId])
+    if (content.image_variants.length > 0 && Object.keys(platformImageIds).length === 0) {
+      const initialMap: Partial<Record<Platform, string>> = {}
+      for (const pc of content.platform_contents) {
+        const match =
+          content.image_variants.find((v) => v.platforms?.includes(pc.platform)) ||
+          content.image_variants.find((v) => v.id === content.primary_image_id) ||
+          content.image_variants[0]
+        if (match) {
+          initialMap[pc.platform] = match.id
+        }
+      }
+      setPlatformImageIds(initialMap)
+    }
+  }, [content, selectedImageId, platformImageIds])
 
   // Initialize edited texts
   useEffect(() => {
@@ -258,24 +276,37 @@ export function ReviewPage() {
   }
 
   const primaryImage = content.image_variants.find((v) => v.id === selectedImageId) || content.image_variants[0]
+  const platformTags = new Set(content.image_variants.flatMap((v) => v.platforms || []))
+  const isMultiPlatformImages = content.image_variants.length > 1 && platformTags.size > 1
+
+  const keptImageIds = isMultiPlatformImages
+    ? Array.from(
+        new Set(
+          content.platform_contents
+            .map((pc) => platformImageIds[pc.platform] || content.image_variants.find((v) => v.platforms?.includes(pc.platform))?.id)
+            .filter((id): id is string => Boolean(id))
+        )
+      )
+    : selectedImageId
+    ? [selectedImageId]
+    : []
 
   const handleApprove = () => {
-    if (content.image_variants.length > 0 && !selectedImageId) {
+    if (content.image_variants.length > 0 && keptImageIds.length === 0) {
       toast({ message: 'Please select an image first', type: 'error' })
       return
     }
 
-    const scheduleISO = scheduleAt ? scheduleAt.toISOString() : undefined
-
     approveMutation.mutate(
       {
-        selected_image_id: selectedImageId || undefined,
+        selected_image_id: selectedImageId || keptImageIds[0] || undefined,
+        selected_image_ids: keptImageIds.length > 0 ? keptImageIds : undefined,
+        platform_image_ids: isMultiPlatformImages ? platformImageIds : undefined,
         edited_text: Object.keys(editedTexts).some(
           (k) => editedTexts[k as Platform] !== content.platform_contents.find((pc) => pc.platform === k)?.text
         )
           ? (editedTexts as Record<Platform, string>)
           : undefined,
-        schedule_at: scheduleISO,
         auto_publish: false,
       },
       {
@@ -301,6 +332,48 @@ export function ReviewPage() {
       regenerate_image: (content.image_variants?.length ?? 0) > 0,
       reference_image_ids: [],
     })
+  }
+
+  const handleRegeneratePlatformText = (platform: Platform, currentText: string) => {
+    const feedback = (platformFeedbacks[platform] || '').trim()
+    if (!feedback) {
+      toast({ message: 'Please describe what you want to change', type: 'error' })
+      return
+    }
+
+    setRegeneratingPlatform(platform)
+    regeneratePlatformTextMutation.mutate(
+      {
+        platform,
+        feedback,
+        current_text: currentText,
+      },
+      {
+        onSuccess: (response) => {
+          const updatedPc = response.data.content.platform_contents.find(
+            (item) => item.platform === platform
+          )
+          if (updatedPc) {
+            setEditedTexts((prev) => ({ ...prev, [platform]: updatedPc.text }))
+          }
+          setPlatformFeedbacks((prev) => ({ ...prev, [platform]: '' }))
+          setRegenPromptPlatform(null)
+          toast({
+            message: `${platform.charAt(0).toUpperCase() + platform.slice(1)} text regenerated`,
+            type: 'success',
+          })
+        },
+        onError: (err: any) => {
+          toast({
+            message: err?.response?.data?.detail || `Failed to regenerate ${platform} text`,
+            type: 'error',
+          })
+        },
+        onSettled: () => {
+          setRegeneratingPlatform(null)
+        },
+      }
+    )
   }
 
   const copyToClipboard = async (text: string) => {
@@ -423,57 +496,134 @@ export function ReviewPage() {
               <div className="lg:col-span-1 space-y-4">
           <div className="card">
             <div className="p-4 border-b border-gray-200 flex items-center justify-between">
-              <h3 className="font-semibold text-gray-900">Generated Images</h3>
-              <span className="badge badge-primary">{content.image_variants.length} variants</span>
+              <h3 className="font-semibold text-gray-900">
+                {isMultiPlatformImages ? 'Platform Images' : 'Generated Images'}
+              </h3>
+              <span className="badge badge-primary">
+                {isMultiPlatformImages
+                  ? `${keptImageIds.length} images kept`
+                  : `${content.image_variants.length} variants`}
+              </span>
             </div>
             <div className="p-4 space-y-3">
-              {content.image_variants.map((variant) => (
-                <button
-                  key={variant.id}
-                  onClick={() => setSelectedImageId(variant.id)}
-                  className={clsx(
-                    'relative w-full aspect-square rounded-lg overflow-hidden border-2 transition-all',
-                    selectedImageId === variant.id
-                      ? 'border-primary-500 ring-2 ring-primary-500/20'
-                      : 'border-transparent hover:border-gray-300'
-                  )}
-                  disabled={selectedImageId === variant.id}
-                >
-                  <img
-                    src={variant.url}
-                    alt={`Image variant ${variant.aspect_ratio}`}
-                    className="w-full h-full object-cover"
-                  />
-                  {selectedImageId === variant.id && (
-                    <div className="absolute inset-0 bg-primary-600/10 flex items-center justify-center">
-                      <CheckCircle className="h-8 w-8 text-primary-600" />
+              {content.image_variants.map((variant) => {
+                const isKept = keptImageIds.includes(variant.id)
+                const isFocused = isMultiPlatformImages
+                  ? selectedImageId === variant.id
+                  : selectedImageId === variant.id
+                return (
+                  <button
+                    key={variant.id}
+                    type="button"
+                    onClick={() => setSelectedImageId(variant.id)}
+                    className={clsx(
+                      'relative w-full h-56 bg-gray-100 rounded-lg overflow-hidden border-2 transition-all',
+                      isMultiPlatformImages
+                        ? isKept
+                          ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+                          : isFocused
+                          ? 'border-primary-500 ring-2 ring-primary-500/20'
+                          : 'border-transparent hover:border-gray-300'
+                        : isFocused
+                        ? 'border-primary-500 ring-2 ring-primary-500/20'
+                        : 'border-transparent hover:border-gray-300'
+                    )}
+                  >
+                    <img
+                      src={variant.url}
+                      alt={`Image variant ${variant.aspect_ratio}`}
+                      className="w-full h-full object-contain"
+                    />
+                    {!isMultiPlatformImages && isFocused && (
+                      <div className="absolute inset-0 bg-primary-600/10 flex items-center justify-center">
+                        <CheckCircle className="h-8 w-8 text-primary-600" />
+                      </div>
+                    )}
+                    <div className="absolute bottom-0 left-0 right-0 p-2 bg-black/65 text-white text-xs flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-medium">{variant.aspect_ratio}</span>
+                        {variant.platforms && variant.platforms.length > 0 && (
+                          <span className="text-gray-200 capitalize">
+                            • {variant.platforms.join(', ')}
+                          </span>
+                        )}
+                      </div>
+                      {isMultiPlatformImages && isKept ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/90 text-white font-medium">
+                          <CheckCircle className="h-3 w-3" />
+                          Kept
+                        </span>
+                      ) : (
+                        variant.is_primary && <span className="badge badge-primary">Primary</span>
+                      )}
                     </div>
-                  )}
-                  <div className="absolute bottom-0 left-0 right-0 p-2 bg-black/50 text-white text-xs flex items-center justify-between">
-                    <span>{variant.aspect_ratio}</span>
-                    {variant.is_primary && <span className="badge badge-primary">Primary</span>}
-                  </div>
-                </button>
-              ))}
+                  </button>
+                )
+              })}
             </div>
           </div>
 
-          {/* Selected Image Details */}
-          <div className="card p-4">
-            <h4 className="font-medium text-gray-900 mb-3">Selected Image</h4>
-            <div className="aspect-square rounded-lg overflow-hidden bg-gray-100">
-              <img
-                src={primaryImage!.url}
-                alt="Selected image"
-                className="w-full h-full object-cover"
-              />
+          {/* Kept / Selected Image Details */}
+          {isMultiPlatformImages ? (
+            <div className="card p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="font-medium text-gray-900">Images to Publish</h4>
+                <span className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                  All {content.platform_contents.length} platforms covered
+                </span>
+              </div>
+              <p className="text-xs text-gray-500">
+                All platform aspect-ratio images are kept. Each platform receives its matching image on publish.
+              </p>
+              <div className="space-y-2.5">
+                {content.platform_contents.map((pc) => {
+                  const assignedId =
+                    platformImageIds[pc.platform] ||
+                    content.image_variants.find((v) => v.platforms?.includes(pc.platform))?.id
+                  const assignedVariant = content.image_variants.find((v) => v.id === assignedId)
+                  if (!assignedVariant) return null
+                  return (
+                    <div
+                      key={pc.platform}
+                      className="flex items-center gap-3 p-2.5 rounded-lg border border-gray-200 bg-gray-50"
+                    >
+                      <div className="w-16 h-16 rounded-md overflow-hidden bg-white border border-gray-200 flex-shrink-0">
+                        <img
+                          src={assignedVariant.url}
+                          alt={`${pc.platform} image`}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1 text-xs text-gray-600 space-y-0.5">
+                        <p className="font-semibold text-gray-900 capitalize">{pc.platform}</p>
+                        <p>Aspect: <strong>{assignedVariant.aspect_ratio}</strong></p>
+                        <p>Size: {assignedVariant.width}×{assignedVariant.height}</p>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
-            <div className="mt-3 space-y-2 text-sm text-gray-600">
-              <p><strong>Aspect:</strong> {primaryImage!.aspect_ratio}</p>
-              <p><strong>Size:</strong> {primaryImage!.width}×{primaryImage!.height}</p>
-              <p className="truncate"><strong>Prompt:</strong> {primaryImage!.prompt_used}</p>
+          ) : (
+            <div className="card p-4">
+              <h4 className="font-medium text-gray-900 mb-3">Selected Image</h4>
+              <div className="h-64 rounded-lg overflow-hidden bg-gray-100">
+                <img
+                  src={primaryImage!.url}
+                  alt="Selected image"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div className="mt-3 space-y-2 text-sm text-gray-600">
+                <p><strong>Aspect:</strong> {primaryImage!.aspect_ratio}</p>
+                <p><strong>Size:</strong> {primaryImage!.width}×{primaryImage!.height}</p>
+                {primaryImage!.platforms && primaryImage!.platforms.length > 0 && (
+                  <p className="capitalize"><strong>Platforms:</strong> {primaryImage!.platforms.join(', ')}</p>
+                )}
+                <p className="truncate"><strong>Prompt:</strong> {primaryImage!.prompt_used}</p>
+              </div>
             </div>
-            </div>
+          )}
           </div>
             </>
           ) : null}
@@ -529,6 +679,18 @@ export function ReviewPage() {
                     />
                     <div className="flex items-center justify-end gap-2">
                       <button
+                        type="button"
+                        onClick={() =>
+                          setRegenPromptPlatform((prev) => (prev === pc.platform ? null : pc.platform))
+                        }
+                        disabled={regeneratingPlatform === pc.platform}
+                        className="btn-ghost text-sm text-primary-600 hover:text-primary-700"
+                      >
+                        <Sparkles className="h-4 w-4 mr-1" />
+                        Regenerate Text
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => copyToClipboard(currentText)}
                         className="btn-ghost text-sm"
                       >
@@ -536,6 +698,7 @@ export function ReviewPage() {
                         Copy
                       </button>
                       <button
+                        type="button"
                         onClick={() => setEditedTexts({ ...editedTexts, [pc.platform]: originalText })}
                         disabled={currentText === originalText}
                         className="btn-ghost text-sm text-gray-500"
@@ -544,6 +707,67 @@ export function ReviewPage() {
                         Reset
                       </button>
                     </div>
+                    {regenPromptPlatform === pc.platform && (
+                      <div className="rounded-lg border border-primary-200 bg-primary-50/50 p-3 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="text-xs font-medium text-gray-800 capitalize">
+                            What would you like to change for {pc.platform}?
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setRegenPromptPlatform(null)}
+                            className="text-gray-400 hover:text-gray-600"
+                            aria-label="Close prompt"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                        <textarea
+                          value={platformFeedbacks[pc.platform] || ''}
+                          onChange={(e) =>
+                            setPlatformFeedbacks((prev) => ({
+                              ...prev,
+                              [pc.platform]: e.target.value,
+                            }))
+                          }
+                          rows={2}
+                          className="input text-sm bg-white"
+                          placeholder="e.g., Make it shorter, add a stronger hook, focus more on benefits..."
+                          disabled={regeneratingPlatform === pc.platform}
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setRegenPromptPlatform(null)}
+                            disabled={regeneratingPlatform === pc.platform}
+                            className="btn-ghost text-sm"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRegeneratePlatformText(pc.platform, currentText)}
+                            disabled={
+                              regeneratingPlatform === pc.platform ||
+                              !(platformFeedbacks[pc.platform] || '').trim()
+                            }
+                            className="btn-primary text-sm"
+                          >
+                            {regeneratingPlatform === pc.platform ? (
+                              <>
+                                <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                                Regenerating...
+                              </>
+                            ) : (
+                              <>
+                                <Sparkles className="h-4 w-4 mr-1.5" />
+                                Regenerate Text
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )
               })}
@@ -561,38 +785,6 @@ export function ReviewPage() {
                     ))}
                 </div>
               </div>
-            </div>
-          </div>
-
-          {/* Schedule Options */}
-          <div className="card p-4 bg-gray-50 border-gray-200">
-            <h4 className="font-medium text-gray-900 mb-3">Publishing Options</h4>
-            <div className="space-y-3">
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={!!scheduleAt}
-                  onChange={(e) => setScheduleAt(e.target.checked ? new Date(Date.now() + 3600000) : null)}
-                  className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                />
-                <span className="text-sm text-gray-700">Schedule for later</span>
-              </label>
-              {scheduleAt && (
-                <div className="ml-10 flex items-center gap-3">
-                  <input
-                    type="datetime-local"
-                    value={format(scheduleAt, "yyyy-MM-dd'T'HH:mm")}
-                    onChange={(e) => setScheduleAt(new Date(e.target.value))}
-                    className="input w-auto"
-                  />
-                  <button
-                    onClick={() => setScheduleAt(null)}
-                    className="btn-ghost text-sm text-gray-500"
-                  >
-                    Remove schedule
-                  </button>
-                </div>
-              )}
             </div>
           </div>
 

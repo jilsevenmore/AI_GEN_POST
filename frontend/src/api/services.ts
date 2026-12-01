@@ -4,7 +4,7 @@ import type {
   ForgotPasswordRequest, ForgotPasswordResponse,
   ResetPasswordRequest, ResetPasswordResponse,
   JobCreate, JobResponse, JobListResponse, JobStatus, SourceFileUploadResponse,
-  ContentResponse, ReviewResponse, RegenerateRequest, ApproveRequest,
+  ContentResponse, ReviewResponse, RegenerateRequest, RegeneratePlatformTextRequest, ApproveRequest,
   ChannelConnection, PublishRequest, PublishAttemptResponse,
   BufferConnectResponse, BufferConnectRequest,
   LibraryImageResponse, LibrarySearchResponse, LibrarySearchRequest, SaveToLibraryRequest, ImageTag,
@@ -48,6 +48,8 @@ export const reviewApi = {
   get: (jobId: string) => api.get<ReviewResponse>(`/review/${jobId}`),
   regenerate: (jobId: string, data: RegenerateRequest) => 
     api.post<ReviewResponse>(`/review/${jobId}/regenerate`, data),
+  regenerateText: (jobId: string, data: RegeneratePlatformTextRequest) =>
+    api.post<ReviewResponse>(`/review/${jobId}/regenerate-text`, data),
   approve: (jobId: string, data: ApproveRequest) => 
     api.post<ContentResponse>(`/review/${jobId}/approve`, data),
 }

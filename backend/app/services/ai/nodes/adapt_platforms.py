@@ -1,7 +1,7 @@
 """Node 5: Adapt content for each platform (LinkedIn, Facebook, Instagram)."""
 import logging
 import json
-from langchain_core.messages import SystemMessage, HumanMessage
+from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 from app.services.ai.state import GenerationState, PlatformContent
 from app.services.ai.router import get_model_router
 
@@ -292,3 +292,163 @@ def _extract_hashtags(keywords: list, company_name: str, max_tags: int) -> list:
             tags.append(g)
     
     return tags[:max_tags]
+
+
+PLATFORM_GUIDANCE = {
+    "linkedin": "Professional audience, thought leadership style, line breaks for readability, up to 3000 chars.",
+    "facebook": "General audience, conversational and community-focused, emojis encouraged, up to 2000 chars.",
+    "instagram": "Visual-first caption supporting the image, concise and punchy with line breaks/emojis and a CTA, up to 2200 chars.",
+}
+
+MAX_PLATFORM_CHAT_MESSAGES = 10
+
+
+def _is_degenerate_text(value: str | None) -> bool:
+    """Return True if text is empty or a degenerate empty-JSON stub like '{\"\": \"\"}'."""
+    if not value:
+        return True
+    stripped = str(value).strip()
+    if not stripped:
+        return True
+    if stripped.startswith("{") and stripped.endswith("}"):
+        try:
+            parsed = json.loads(stripped)
+            if isinstance(parsed, dict) and not any(
+                isinstance(v, str) and v.strip() for v in parsed.values()
+            ):
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def _sanitize_chat_history(raw_history: list | None) -> list[dict[str, str]]:
+    """Keep up to the latest 10 valid user/assistant chat messages."""
+    cleaned: list[dict[str, str]] = []
+    for item in raw_history or []:
+        if not isinstance(item, dict):
+            continue
+        role = item.get("role")
+        content = item.get("content")
+        if role in ("user", "assistant") and isinstance(content, str) and not _is_degenerate_text(content):
+            cleaned.append({"role": role, "content": content.strip()})
+    return cleaned[-MAX_PLATFORM_CHAT_MESSAGES:]
+
+
+def _extract_plain_text_response(raw_text: str) -> str:
+    """Strip markdown fences or accidental JSON wrappers and reject empty/stub outputs."""
+    updated_text = raw_text.strip()
+    if updated_text.startswith("```") and updated_text.endswith("```"):
+        lines = updated_text.splitlines()
+        if len(lines) >= 3:
+            updated_text = "\n".join(lines[1:-1]).strip()
+
+    if updated_text.startswith("{") and updated_text.endswith("}"):
+        try:
+            parsed = json.loads(updated_text)
+            if isinstance(parsed, dict):
+                candidate = parsed.get("text")
+                if not isinstance(candidate, str) or not candidate.strip():
+                    candidate = next(
+                        (v for v in parsed.values() if isinstance(v, str) and v.strip()),
+                        "",
+                    )
+                updated_text = candidate.strip()
+        except Exception:
+            pass
+
+    if _is_degenerate_text(updated_text):
+        raise RuntimeError("Model returned empty or invalid text during platform regeneration")
+    return updated_text
+
+
+async def regenerate_platform_text(
+    *,
+    platform: str,
+    current_text: str,
+    feedback: str,
+    title: str,
+    topic: str,
+    tone: str | None = None,
+    audience: str | None = None,
+    keywords: list[str] | None = None,
+    source_context: str | None = None,
+    long_text: str | None = None,
+    chat_history: list[dict[str, str]] | None = None,
+    company_name: str = "Company",
+    tagline: str | None = None,
+    brand_tone: str | None = None,
+    company_openai_only: bool = False,
+) -> tuple[str, list[dict[str, str]]]:
+    """Regenerate text for a single platform with 10-message conversational memory."""
+    platform_key = platform.lower()
+    guidance = PLATFORM_GUIDANCE.get(platform_key, "Platform-appropriate social media post.")
+    resolved_tone = tone or brand_tone or "professional"
+    keywords_str = ", ".join(keywords) if keywords else "none"
+
+    history = _sanitize_chat_history(chat_history)
+    if not history and not _is_degenerate_text(current_text):
+        history = [{"role": "assistant", "content": current_text.strip()}]
+
+    reference_block = ""
+    if long_text and not _is_degenerate_text(long_text):
+        reference_block = f"\n\nCore Content Reference:\n{long_text.strip()[:2500]}"
+
+    system_prompt = (
+        f"You are an expert social media copywriter. Rewrite ONLY the {platform_key} post text "
+        f"based on the conversation history and the user's latest request.\n\n"
+        f"Platform Guidance ({platform_key}):\n{guidance}\n\n"
+        f"Original Brief:\n"
+        f"- Title: {title}\n"
+        f"- Topic: {topic}\n"
+        f"- Tone: {resolved_tone}\n"
+        f"- Audience: {audience or 'general audience'}\n"
+        f"- Keywords: {keywords_str}\n\n"
+        f"Brand Context:\n"
+        f"- Company: {company_name}\n"
+        f"- Tagline: {tagline or 'N/A'}\n\n"
+        f"Requirements:\n"
+        f"1. Use the prior assistant answers and user requests in this conversation to understand semantic context and continuity.\n"
+        f"2. Apply the user's requested changes faithfully while staying on-topic and on-brand.\n"
+        f"3. Do NOT include hashtags unless the user explicitly asks for them.\n"
+        f"4. Return ONLY the rewritten post text as plain text (no JSON, no markdown code fences, no preamble)."
+        + reference_block
+        + _source_context_block(source_context)
+    )
+
+    messages: list = [SystemMessage(content=system_prompt)]
+    for entry in history[-MAX_PLATFORM_CHAT_MESSAGES:]:
+        if entry["role"] == "user":
+            messages.append(HumanMessage(content=entry["content"]))
+        else:
+            messages.append(AIMessage(content=entry["content"]))
+
+    last_assistant_text = next(
+        (m["content"] for m in reversed(history) if m["role"] == "assistant"),
+        None,
+    )
+    user_request = f"User's requested changes for {platform_key}: {feedback.strip()}"
+    if not _is_degenerate_text(current_text) and current_text.strip() != (last_assistant_text or ""):
+        user_request = (
+            f"Current {platform_key} draft in editor:\n\"\"\"\n{current_text.strip()}\n\"\"\"\n\n"
+            + user_request
+        )
+    messages.append(HumanMessage(content=user_request))
+
+    router = get_model_router()
+    result = await router.ainvoke(
+        messages,
+        require_json=False,
+        company_openai_only=company_openai_only,
+    )
+    updated_text = _extract_plain_text_response(result.generations[0].text)
+
+    updated_history = (
+        history
+        + [
+            {"role": "user", "content": feedback.strip()},
+            {"role": "assistant", "content": updated_text},
+        ]
+    )[-MAX_PLATFORM_CHAT_MESSAGES:]
+
+    return updated_text, updated_history

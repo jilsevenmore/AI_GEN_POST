@@ -8,16 +8,18 @@ import logging
 
 from app.db.session import get_db
 from app.schemas.common import (
-    RegenerateRequest, ApproveRequest, ReviewResponse,
+    RegenerateRequest, RegeneratePlatformTextRequest, ApproveRequest, ReviewResponse,
     ContentResponse, ContentType, PlatformContent, Platform,
     ImageVariant, ImageAspectRatio, JobStatus, PublishStatus
 )
 from app.core.dependencies import get_current_company
 from app.models.job import Job
 from app.models.content import Content
+from app.models.brand_kit import BrandKit
 from app.models.channel import ChannelConnection as ChannelConnectionModel
 from app.models.publish import PublishAttempt
 from app.services.ai.graph import resume_after_review
+from app.services.ai.nodes.adapt_platforms import regenerate_platform_text
 from app.services.cloudinary_service import upload_image_to_cloudinary
 from app.services.publisher import get_publisher
 from app.services.publish_queue import get_publishing_queue
@@ -136,6 +138,102 @@ async def regenerate_content(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/{job_id}/regenerate-text", response_model=ReviewResponse)
+async def regenerate_single_platform_text(
+    job_id: UUID,
+    request: RegeneratePlatformTextRequest,
+    current_company = Depends(get_current_company),
+    db: AsyncSession = Depends(get_db),
+):
+    """Regenerate text for a single platform based on user feedback without affecting images or other platforms."""
+    job_result = await db.execute(
+        select(Job).where(Job.id == job_id, Job.company_id == current_company.id)
+    )
+    job = job_result.scalar_one_or_none()
+
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    if job.status not in [JobStatus.awaiting_review, JobStatus.regenerating]:
+        raise HTTPException(status_code=400, detail="Job not in a state that allows text regeneration")
+
+    content_result = await db.execute(
+        select(Content).where(Content.job_id == job_id)
+    )
+    content = content_result.scalar_one_or_none()
+
+    if not content:
+        raise HTTPException(status_code=404, detail="Content not found for this job")
+
+    target_platform = request.platform.value
+    existing_items = list(content.platform_contents or [])
+    target_index = next(
+        (i for i, item in enumerate(existing_items) if item.get("platform") == target_platform),
+        None,
+    )
+    if target_index is None:
+        raise HTTPException(status_code=400, detail=f"Platform '{target_platform}' not found in content")
+
+    brand_result = await db.execute(
+        select(BrandKit).where(BrandKit.company_id == current_company.id)
+    )
+    brand_kit = brand_result.scalar_one_or_none()
+
+    existing_entry = dict(existing_items[target_index])
+    existing_text = str(existing_entry.get("text") or "")
+    raw_history = existing_entry.get("chat_history")
+    chat_history = raw_history if isinstance(raw_history, list) else []
+    current_text = (
+        request.current_text
+        if request.current_text is not None
+        else existing_text
+    )
+
+    try:
+        updated_text, updated_history = await regenerate_platform_text(
+            platform=target_platform,
+            current_text=current_text,
+            feedback=request.feedback.strip(),
+            title=job.title,
+            topic=job.topic,
+            tone=job.tone,
+            audience=job.audience,
+            keywords=job.keywords or [],
+            source_context=job.source_context_text,
+            long_text=content.long_text,
+            chat_history=chat_history,
+            company_name=(brand_kit.company_name if brand_kit else None) or "Company",
+            tagline=brand_kit.tagline if brand_kit else None,
+            brand_tone=brand_kit.tone if brand_kit else None,
+            company_openai_only=bool(brand_kit.use_openai_only) if brand_kit else False,
+        )
+    except Exception as e:
+        logger.error("Single-platform text regeneration failed for job=%s platform=%s: %s", job_id, target_platform, e)
+        raise HTTPException(status_code=500, detail=f"Failed to regenerate {target_platform} text: {str(e)}")
+
+    existing_entry["text"] = updated_text
+    existing_entry["character_count"] = len(updated_text)
+    existing_entry["chat_history"] = updated_history
+    updated_platform_contents = [
+        existing_entry if i == target_index else dict(item)
+        for i, item in enumerate(existing_items)
+    ]
+    content.platform_contents = updated_platform_contents
+    content.updated_at = datetime.now(timezone.utc)
+
+    await db.commit()
+    await db.refresh(content)
+
+    regen_count = getattr(job, 'regeneration_count', 0)
+    return ReviewResponse(
+        job_id=job_id,
+        content=ContentResponse.model_validate(content),
+        can_regenerate=job.status in [JobStatus.awaiting_review, JobStatus.regenerating],
+        regeneration_count=regen_count,
+        max_regenerations=3,
+    )
+
+
 @router.post("/{job_id}/approve", response_model=ContentResponse)
 async def approve_content(
     job_id: UUID,
@@ -181,45 +279,104 @@ async def approve_content(
         content.platform_contents = platform_contents
         logger.info("Applied edited text on approve job_id=%s platforms=%s", job_id, list(request.edited_text.keys()))
 
-    # Upload selected image to Cloudinary for public Buffer publishing (if an image is selected)
-    image_variants = list(content.image_variants or [])
-    if request.selected_image_id:
-        selected_variant = None
-        for variant in image_variants:
-            if str(variant.get("id")) == str(request.selected_image_id):
-                selected_variant = variant
-                break
+    # Upload approved image(s) to Cloudinary for public Buffer publishing
+    image_variants = [dict(v) for v in (content.image_variants or [])]
+    variants_by_id = {str(v.get("id")): v for v in image_variants if v.get("id")}
 
-        if not selected_variant:
-            logger.warning("Approve failed: selected image missing job_id=%s selected_image_id=%s", job_id, request.selected_image_id)
+    # Apply explicit per-platform image assignments if provided
+    if request.platform_image_ids:
+        assigned_platforms_by_id: dict[str, list[str]] = {}
+        for plat, img_id in request.platform_image_ids.items():
+            img_key = str(img_id)
+            if img_key not in variants_by_id:
+                raise HTTPException(status_code=400, detail=f"Selected image {img_id} not found in content variants")
+            plat_val = getattr(plat, "value", str(plat)).lower()
+            assigned_platforms_by_id.setdefault(img_key, []).append(plat_val)
+        for v_id, variant in variants_by_id.items():
+            if v_id in assigned_platforms_by_id:
+                variant["platforms"] = list(dict.fromkeys(assigned_platforms_by_id[v_id]))
+            else:
+                # Remove platforms that were explicitly reassigned elsewhere
+                existing_plats = [
+                    str(p).lower()
+                    for p in (variant.get("platforms") or [])
+                    if str(p).lower() not in {getattr(k, "value", str(k)).lower() for k in request.platform_image_ids.keys()}
+                ]
+                variant["platforms"] = existing_plats
+
+    # Collect all kept variant IDs (supports single selected_image_id and multi-platform selections)
+    kept_ids: list[str] = []
+    for raw_id in [
+        *(request.selected_image_ids or []),
+        *(request.platform_image_ids.values() if request.platform_image_ids else []),
+        *([request.selected_image_id] if request.selected_image_id else []),
+    ]:
+        s_id = str(raw_id)
+        if s_id not in variants_by_id:
+            logger.warning("Approve failed: selected image missing job_id=%s selected_image_id=%s", job_id, raw_id)
             raise HTTPException(status_code=400, detail="Selected image not found in content variants")
+        if s_id not in kept_ids:
+            kept_ids.append(s_id)
 
-        source_url = selected_variant.get("url")
-        if not source_url:
-            logger.warning("Approve failed: selected image has no URL job_id=%s selected_image_id=%s", job_id, request.selected_image_id)
-            raise HTTPException(status_code=400, detail="Selected image has no URL")
+    # When only selected_image_id is provided on a multi-platform job, also keep other platform-tagged variants
+    if request.selected_image_id and not request.selected_image_ids and not request.platform_image_ids:
+        for variant in image_variants:
+            v_id = str(variant.get("id"))
+            if variant.get("platforms") and v_id not in kept_ids:
+                kept_ids.append(v_id)
 
-        try:
-            logger.info("Uploading approved image to Cloudinary job_id=%s selected_image_id=%s", job_id, request.selected_image_id)
-            public_url = await upload_image_to_cloudinary(
-                source_url,
-                folder="published",
-                public_id=f"job_{job_id}_{request.selected_image_id}",
-                tags=[str(content.company_id), str(job_id), content.type],
-            )
-            selected_variant["url"] = public_url
-            selected_variant["cloudinary_url"] = public_url
-            selected_variant["is_primary"] = True
-            for variant in image_variants:
-                if str(variant.get("id")) != str(request.selected_image_id):
-                    variant["is_primary"] = False
-            content.image_variants = image_variants
-            logger.info("Cloudinary upload on approve succeeded job_id=%s public_url_host=%s", job_id, public_url.split('/')[2] if '://' in public_url else 'unknown')
-        except Exception as e:
-            logger.exception("Cloudinary upload on approve failed for job %s: %s", job_id, e)
-            raise HTTPException(status_code=502, detail=f"Failed to upload approved image to Cloudinary: {str(e)}")
+    primary_id = str(request.selected_image_id) if request.selected_image_id else (kept_ids[0] if kept_ids else None)
 
-        content.primary_image_id = request.selected_image_id
+    if kept_ids:
+        for kept_id in kept_ids:
+            variant = variants_by_id[kept_id]
+            source_url = variant.get("url")
+            if not source_url:
+                logger.warning("Approve failed: selected image has no URL job_id=%s selected_image_id=%s", job_id, kept_id)
+                raise HTTPException(status_code=400, detail="Selected image has no URL")
+            try:
+                logger.info("Uploading approved image to Cloudinary job_id=%s variant_id=%s", job_id, kept_id)
+                public_url = await upload_image_to_cloudinary(
+                    source_url,
+                    folder="published",
+                    public_id=f"job_{job_id}_{kept_id}",
+                    tags=[str(content.company_id), str(job_id), content.type],
+                )
+                variant["url"] = public_url
+                variant["cloudinary_url"] = public_url
+                logger.info("Cloudinary upload on approve succeeded job_id=%s variant_id=%s public_url_host=%s", job_id, kept_id, public_url.split('/')[2] if '://' in public_url else 'unknown')
+            except Exception as e:
+                logger.exception("Cloudinary upload on approve failed for job %s variant %s: %s", job_id, kept_id, e)
+                raise HTTPException(status_code=502, detail=f"Failed to upload approved image to Cloudinary: {str(e)}")
+
+        for variant in image_variants:
+            v_id = str(variant.get("id"))
+            variant["is_primary"] = (v_id == primary_id)
+            if v_id not in kept_ids:
+                other_url = variant.get("url")
+                if other_url and (
+                    str(other_url).startswith("data:")
+                    or (variant.get("platforms") and not variant.get("cloudinary_url"))
+                ):
+                    try:
+                        other_public_url = await upload_image_to_cloudinary(
+                            other_url,
+                            folder="published",
+                            public_id=f"job_{job_id}_{v_id}",
+                            tags=[str(content.company_id), str(job_id), content.type],
+                        )
+                        variant["url"] = other_public_url
+                        variant["cloudinary_url"] = other_public_url
+                    except Exception as other_err:
+                        logger.warning(
+                            "Cloudinary upload failed for secondary variant job_id=%s variant_id=%s: %s",
+                            job_id,
+                            v_id,
+                            other_err,
+                        )
+
+        content.image_variants = image_variants
+        content.primary_image_id = UUID(primary_id) if primary_id else None
     else:
         content.primary_image_id = None
     content.updated_at = datetime.now(timezone.utc)

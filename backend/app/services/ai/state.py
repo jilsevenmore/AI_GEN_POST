@@ -44,6 +44,10 @@ class JobInput(BaseModel):
         default_factory=list,
         description="User-requested image aspect ratios. Empty = auto-select based on platforms.",
     )
+    platform_aspect_ratios: Dict[str, str] = Field(
+        default_factory=dict,
+        description="Per-platform aspect ratio selections (e.g. {'instagram': '9:16', 'linkedin': '1.91:1'}).",
+    )
     generate_image: bool = Field(
         default=False,
         description="Whether to generate an image alongside the content. If false, image generation is skipped entirely.",
@@ -94,6 +98,7 @@ class ImageVariant(BaseModel):
     is_primary: bool = False
     prompt_used: str
     reference_image_ids: List[UUID] = Field(default_factory=list)
+    platforms: List[str] = Field(default_factory=list)
 
 
 class GenerationState(BaseModel):

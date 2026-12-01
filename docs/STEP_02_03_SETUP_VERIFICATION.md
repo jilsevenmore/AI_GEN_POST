@@ -56,6 +56,6 @@ This checklist covers what is implemented in code and what must be configured/va
 
 ## Local run (reference)
 - Infra: `cd infra && docker-compose up -d`
-- Backend: `cd backend && pip install -r requirements.txt && cp .env.example .env` (edit) then `uvicorn app.main:app --reload --port 8000`
+- Backend: `cd backend && pip install -r requirements.txt && cp .env.example .env` (edit) then `uvicorn app.main:app --reload --port 8080`
 - Frontend: `cd frontend && npm install && cp .env.example .env` (edit) then `npm run dev`
-- App: `http://localhost:5173`, API docs: `http://localhost:8000/api/v1/docs`
+- App: `http://localhost:5173`, API docs: `http://localhost:8080/api/v1/docs`

@@ -279,14 +279,29 @@ async def _validate_publish_request(
         )
         raise HTTPException(status_code=404, detail="Content not found")
 
-    # Verify content is approved (or currently publishing via Approve & Publish flow)
+    # Verify content is approved (or already in/past publishing so remaining failed channels can be retried)
     job_result = await db.execute(
         select(Content).join(Content.job).where(
             Content.id == request.content_id,
-            Content.job.has(Job.status.in_(["approved", "publishing"]))
+            Content.job.has(Job.status.in_(["approved", "publishing", "published"]))
         )
     )
-    if not job_result.scalar_one_or_none():
+    approved_content = job_result.scalar_one_or_none()
+    if not approved_content:
+        # Also allow retrying if the job failed during publishing (has existing publish attempts)
+        failed_publish_result = await db.execute(
+            select(Content)
+            .join(Content.job)
+            .join(PublishAttempt, PublishAttempt.content_id == Content.id)
+            .where(
+                Content.id == request.content_id,
+                Content.job.has(Job.status == "failed"),
+            )
+            .limit(1)
+        )
+        approved_content = failed_publish_result.scalar_one_or_none()
+
+    if not approved_content:
         logger.warning(
             "Publish rejected: content not approved company_id=%s content_id=%s",
             current_company.id, request.content_id,
@@ -302,6 +317,19 @@ async def _validate_publish_request(
         )
     )
     channels = channels_result.scalars().all()
+
+    # Eagerly load channel attributes that are accessed later outside the
+    # active async session context. Accessing expired ORM attributes triggers
+    # SQLAlchemy lazy-loading via await_only(), which requires greenlet_spawn
+    # and crashes with "greenlet_spawn has not been called" if it wasn't.
+    for channel in channels:
+        _ = channel.id
+        _ = channel.platform
+        _ = channel.access_token_encrypted
+        _ = channel.refresh_token_encrypted
+        _ = channel.token_expires_at
+        _ = channel.account_name
+        _ = channel.external_account_id
 
     if len(channels) != len(request.channel_ids):
         logger.warning(

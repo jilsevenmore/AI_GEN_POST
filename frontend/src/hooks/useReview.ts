@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { reviewApi, jobsApi } from '../api/services'
 import { getAccessToken } from '../api/utils/tokens'
-import type { ReviewResponse, RegenerateRequest, ApproveRequest, ContentResponse, Platform, JobResponse, JobStatus } from '../api/types'
+import type { ReviewResponse, RegenerateRequest, RegeneratePlatformTextRequest, ApproveRequest, ContentResponse, Platform, JobResponse, JobStatus } from '../api/types'
 
 const ACTIVE_STATUSES: JobStatus[] = [
   'pending', 'expanding_prompt', 'writing_text',
@@ -102,6 +102,21 @@ export function useRegenerate(jobId: string | null) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['review', jobId] })
       queryClient.invalidateQueries({ queryKey: ['job', jobId] })
+    },
+  })
+}
+
+export function useRegeneratePlatformText(jobId: string | null) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (data: RegeneratePlatformTextRequest) => {
+      if (!jobId) throw new Error('Job ID is required')
+      return reviewApi.regenerateText(jobId, data)
+    },
+    onSuccess: (response) => {
+      queryClient.setQueryData(['review', jobId], response)
+      queryClient.invalidateQueries({ queryKey: ['review', jobId] })
     },
   })
 }

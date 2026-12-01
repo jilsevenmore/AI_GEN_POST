@@ -154,9 +154,9 @@ class BufferPublisher(Publisher):
     
     # Platform-specific image aspect ratios
     PLATFORM_ASPECT_RATIOS = {
-        "instagram": ["1:1", "4:5", "9:16"],
-        "facebook": ["1:1", "4:5", "1.91:1"],
-        "linkedin": ["1.91:1", "1:1"],
+        "instagram": ["4:5", "1:1", "9:16", "1.91:1"],
+        "facebook": ["1:1", "4:5", "1.91:1", "9:16"],
+        "linkedin": ["1.91:1", "1:1", "4:5"],
     }
     
     # Character limits per platform
@@ -484,23 +484,42 @@ class BufferPublisher(Publisher):
         """Select best image variant for platform."""
         if not content.image_variants:
             return None
-        
-        # Get preferred aspect ratios for platform
-        preferred = self.PLATFORM_ASPECT_RATIOS.get(platform, ["1:1"])
-        
-        # Find matching variant
+
+        platform_key = getattr(platform, "value", str(platform)).lower()
+        primary_id = str(content.primary_image_id) if content.primary_image_id else None
+
+        # 1. Prefer variants explicitly generated/assigned for this platform
+        tagged = [
+            v
+            for v in content.image_variants
+            if platform_key in [str(p).lower() for p in (v.get("platforms") or [])]
+        ]
+        if tagged:
+            if primary_id:
+                for variant in tagged:
+                    if str(variant.get("id")) == primary_id:
+                        return variant["url"]
+            return tagged[0]["url"]
+
+        # 2. Respect primary_image_id if its aspect ratio is allowed for this platform
+        preferred = self.PLATFORM_ASPECT_RATIOS.get(platform_key, ["1:1"])
+        if primary_id:
+            for variant in content.image_variants:
+                if str(variant.get("id")) == primary_id and variant.get("aspect_ratio") in preferred:
+                    return variant["url"]
+
+        # 3. Fallback by platform aspect ratio preference
         for ratio in preferred:
             for variant in content.image_variants:
                 if variant.get("aspect_ratio") == ratio:
                     return variant["url"]
-        
-        # Fallback to primary or first
-        primary_id = content.primary_image_id
+
+        # 4. Final fallback to primary or first
         if primary_id:
             for variant in content.image_variants:
-                if variant.get("id") == str(primary_id):
+                if str(variant.get("id")) == primary_id:
                     return variant["url"]
-        
+
         return content.image_variants[0]["url"]
     
     def _get_platform_text(self, content: Content, platform: Any) -> str:
@@ -718,14 +737,14 @@ async def persist_refreshed_channel_tokens(
     except Exception:
         prev_plain = None
 
-    result = await db.execute(
+    result = await db.scalars(
         select(ChannelConnection).where(
             ChannelConnection.company_id == channel.company_id,
             ChannelConnection.is_active == True,
         )
     )
     matching_ids = []
-    for sibling in result.scalars().all():
+    for sibling in result.all():
         if sibling.id == channel.id or sibling.access_token_encrypted == previous_access_token_encrypted:
             matching_ids.append(sibling.id)
             continue
@@ -749,6 +768,7 @@ async def persist_refreshed_channel_tokens(
             token_expires_at=channel.token_expires_at,
             updated_at=now,
         )
+        .execution_options(synchronize_session=False)
     )
     logger.info(
         "Persisted refreshed Buffer tokens company_id=%s channel_id=%s updated_count=%s",

@@ -170,6 +170,10 @@ class JobCreate(BaseModel):
         default_factory=list,
         description="Desired image aspect ratios (e.g. ['1:1', '4:5']). Empty = auto-select based on platforms.",
     )
+    platform_aspect_ratios: Optional[Dict[Platform, ImageAspectRatio]] = Field(
+        default_factory=dict,
+        description="Per-platform aspect ratios (e.g. {'instagram': '9:16', 'linkedin': '1.91:1'}).",
+    )
     generate_image: bool = Field(
         default=False,
         description="Whether to generate an image alongside the content. If false, image generation is skipped entirely.",
@@ -197,6 +201,7 @@ class JobResponse(IDMixin, TimestampMixin):
     instagram_post_type: Optional[str] = None
     instagram_cover_image_url: Optional[str] = None
     aspect_ratios: Optional[List[ImageAspectRatio]] = None
+    platform_aspect_ratios: Optional[Dict[str, ImageAspectRatio]] = None
     generate_image: bool = False
 
     class Config:
@@ -230,6 +235,7 @@ class ImageVariant(BaseModel):
     is_primary: bool = False
     prompt_used: str
     reference_image_ids: List[UUID] = Field(default_factory=list)
+    platforms: List[str] = Field(default_factory=list)
 
 
 class ContentResponse(IDMixin, TimestampMixin):
@@ -271,8 +277,16 @@ class RegenerateRequest(BaseModel):
     reference_image_ids: List[UUID] = Field(default_factory=list)
 
 
+class RegeneratePlatformTextRequest(BaseModel):
+    platform: Platform
+    feedback: str = Field(..., min_length=1, max_length=1000)
+    current_text: Optional[str] = Field(default=None, max_length=10000)
+
+
 class ApproveRequest(BaseModel):
     selected_image_id: Optional[UUID] = None
+    selected_image_ids: Optional[List[UUID]] = None
+    platform_image_ids: Optional[Dict[Platform, UUID]] = None
     edited_text: Optional[Dict[Platform, str]] = None  # Platform -> edited text
     schedule_at: Optional[datetime] = None  # If None, publish now
     channel_ids: Optional[List[UUID]] = None  # If provided, publish only to these channels

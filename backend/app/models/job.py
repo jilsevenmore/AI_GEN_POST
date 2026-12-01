@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime, timezone
-from typing import List
+from typing import Any, Dict, List
 from sqlalchemy import Boolean, DateTime, String, ForeignKey, Text, Integer, Index, ARRAY
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import UUID, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.session import Base
 
@@ -40,6 +40,7 @@ class Job(Base):
     instagram_post_type: Mapped[str | None] = mapped_column(String(20), nullable=True)  # feed, story, reel
     instagram_cover_image_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     aspect_ratios: Mapped[List[str]] = mapped_column(ARRAY(String), default=list, nullable=False)
+    platform_aspect_ratios: Mapped[Dict[str, str]] = mapped_column(JSON, default=dict, nullable=False)
     generate_image: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
