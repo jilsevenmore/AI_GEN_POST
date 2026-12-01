@@ -4,7 +4,7 @@ import uuid
 import base64
 import time
 import httpx
-from typing import List, Optional
+from typing import Dict, List, Optional, Tuple
 from langsmith import traceable
 from app.services.ai.state import GenerationState, ImageVariant, ReferenceImage
 from app.core.config import get_settings
@@ -12,16 +12,76 @@ from app.core.config import get_settings
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
-# Platform-specific allowed aspect ratios for feed/image posts (based on official docs)
-# Instagram feed image (Graph API): 4:5 to 1.91:1 range
-# LinkedIn single image post: 3:1 to 4:5 (width:height)
-# Facebook feed photo: commonly supported 1:1, 4:5, 1.91:1 (9:16 is story/reel oriented)
-PLATFORM_ALLOWED_ASPECT_RATIOS = {
-    "instagram": ["1:1", "4:5", "1.91:1"],
-    "facebook": ["1:1", "4:5", "1.91:1"],
-    "linkedin": ["1:1", "4:5", "1.91:1"],
+# Platform-specific allowed aspect ratios (based on official platform size limits)
+# Instagram: Feed accepts 4:5 to 1.91:1 (1:1, 4:5, 1.91:1); Stories/Reels support 9:16
+# Facebook: Feed accepts 1:1, 4:5, 1.91:1; Stories/Reels support 9:16
+# LinkedIn: Single image post accepts 1.91:1 to 4:5 (no 9:16 vertical reel format)
+PLATFORM_ALLOWED_ASPECT_RATIOS: Dict[str, List[str]] = {
+    "instagram": ["1:1", "4:5", "1.91:1", "9:16"],
+    "facebook": ["1:1", "4:5", "1.91:1", "9:16"],
+    "linkedin": ["1.91:1", "1:1", "4:5"],
+}
+PLATFORM_DEFAULT_ASPECT_RATIO: Dict[str, str] = {
+    "instagram": "4:5",
+    "facebook": "1:1",
+    "linkedin": "1.91:1",
 }
 ALL_ASPECT_RATIOS = ["1:1", "4:5", "1.91:1", "9:16"]
+
+
+def _normalize_platform(platform: object) -> str:
+    return str(getattr(platform, "value", platform)).strip().lower()
+
+
+def _normalize_ratio(ratio: object) -> str:
+    return str(getattr(ratio, "value", ratio)).strip()
+
+
+def filter_platform_aspect_ratios(
+    platforms: List[str],
+    platform_aspect_ratios: Optional[Dict[object, object]],
+) -> Dict[str, str]:
+    """Keep only per-platform aspect ratios valid for each selected platform."""
+    if not platform_aspect_ratios:
+        return {}
+    selected = {_normalize_platform(p) for p in (platforms or [])}
+    filtered: Dict[str, str] = {}
+    for raw_platform, raw_ratio in platform_aspect_ratios.items():
+        p = _normalize_platform(raw_platform)
+        r = _normalize_ratio(raw_ratio)
+        if selected and p not in selected:
+            continue
+        allowed = PLATFORM_ALLOWED_ASPECT_RATIOS.get(p, ALL_ASPECT_RATIOS)
+        if r in allowed:
+            filtered[p] = r
+    return filtered
+
+
+def filter_aspect_ratios(
+    platforms: List[str],
+    aspect_ratios: Optional[List[object]],
+) -> List[str]:
+    """Filter aspect ratios to those supported by at least one selected platform."""
+    if not aspect_ratios:
+        return []
+    if platforms:
+        allowed = set()
+        for raw_p in platforms:
+            p = _normalize_platform(raw_p)
+            allowed.update(PLATFORM_ALLOWED_ASPECT_RATIOS.get(p, ALL_ASPECT_RATIOS))
+        if not allowed:
+            allowed = set(ALL_ASPECT_RATIOS)
+    else:
+        allowed = set(ALL_ASPECT_RATIOS)
+
+    seen = set()
+    filtered: List[str] = []
+    for raw_r in aspect_ratios:
+        r = _normalize_ratio(raw_r)
+        if r in allowed and r not in seen:
+            seen.add(r)
+            filtered.append(r)
+    return filtered
 
 
 async def generate_image_node(state: GenerationState) -> GenerationState:
@@ -36,14 +96,19 @@ async def generate_image_node(state: GenerationState) -> GenerationState:
     
     variants: List[ImageVariant] = []
     
-    # Determine aspect ratios: user-specified ratios take precedence,
-    # otherwise auto-select based on platforms.
-    aspect_ratios = _get_aspect_ratios(job.platforms, user_ratios=job.aspect_ratios)
+    # Resolve per-platform aspect ratio plan: per-platform overrides take precedence,
+    # then legacy user_ratios, otherwise auto-select per platform size limit.
+    ratio_plan = _resolve_aspect_ratio_plan(
+        job.platforms,
+        user_ratios=job.aspect_ratios,
+        platform_aspect_ratios=getattr(job, "platform_aspect_ratios", None),
+        instagram_post_type=getattr(job, "instagram_post_type", None),
+    )
     
     # Prepare reference images for Sunburst
     reference_images = _prepare_references(state.reference_images)
     
-    for i, aspect_ratio in enumerate(aspect_ratios):
+    for i, (aspect_ratio, target_platforms) in enumerate(ratio_plan):
         try:
             variant = await _generate_single_image(
                 prompt=image_brief.prompt,
@@ -51,6 +116,7 @@ async def generate_image_node(state: GenerationState) -> GenerationState:
                 reference_images=reference_images,
                 is_primary=(i == 0),
                 brand=brand,
+                platforms=target_platforms,
             )
             if variant:
                 variants.append(variant)
@@ -60,7 +126,8 @@ async def generate_image_node(state: GenerationState) -> GenerationState:
     
     # If all failed, create placeholder
     if not variants:
-        variants.append(_create_placeholder_variant(aspect_ratios[0] if aspect_ratios else "1:1"))
+        first_ratio, first_platforms = ratio_plan[0] if ratio_plan else ("1:1", [])
+        variants.append(_create_placeholder_variant(first_ratio, platforms=first_platforms))
     
     state.generated_image_variants = variants
     state.current_step = "safety_check"
@@ -69,48 +136,75 @@ async def generate_image_node(state: GenerationState) -> GenerationState:
     return state
 
 
+def _resolve_aspect_ratio_plan(
+    platforms: List[str],
+    user_ratios: Optional[List[str]] = None,
+    platform_aspect_ratios: Optional[Dict[str, str]] = None,
+    instagram_post_type: Optional[str] = None,
+) -> List[Tuple[str, List[str]]]:
+    """Resolve deduplicated (aspect_ratio, target_platforms) pairs for image generation.
+
+    Each selected platform gets an aspect ratio allowed by its own platform limits:
+    - Instagram: 1:1, 4:5, 1.91:1 (feed) and 9:16 (story/reel); auto defaults to 4:5 (or 9:16 for story/reel)
+    - Facebook: 1:1, 4:5, 1.91:1 (feed) and 9:16 (story/reel); auto defaults to 1:1
+    - LinkedIn: 1.91:1, 1:1, 4:5 (no 9:16); auto defaults to 1.91:1
+    """
+    norm_platforms = list(dict.fromkeys(_normalize_platform(p) for p in (platforms or []) if p))
+    per_platform = filter_platform_aspect_ratios(norm_platforms, platform_aspect_ratios)
+    clean_user_ratios = filter_aspect_ratios(norm_platforms, user_ratios)
+
+    if not norm_platforms:
+        chosen_ratios = clean_user_ratios[:3] or ["1:1"]
+        return [(r, []) for r in chosen_ratios]
+
+    if len(norm_platforms) == 1:
+        p = norm_platforms[0]
+        allowed = PLATFORM_ALLOWED_ASPECT_RATIOS.get(p, ALL_ASPECT_RATIOS)
+        if p in per_platform:
+            return [(per_platform[p], [p])]
+        valid_user = [r for r in clean_user_ratios if r in allowed][:3]
+        if valid_user:
+            return [(r, [p]) for r in valid_user]
+        if p == "instagram" and instagram_post_type in ("story", "reel"):
+            return [("9:16", [p])]
+        return [(PLATFORM_DEFAULT_ASPECT_RATIO.get(p, "1:1"), [p])]
+
+    # Multiple platforms: resolve each platform independently according to its own size limits,
+    # then group platforms that share the same chosen ratio so we don't generate duplicates.
+    grouped: Dict[str, List[str]] = {}
+    for p in norm_platforms:
+        allowed = PLATFORM_ALLOWED_ASPECT_RATIOS.get(p, ALL_ASPECT_RATIOS)
+        if p in per_platform:
+            chosen = per_platform[p]
+        else:
+            matching_user = next((r for r in clean_user_ratios if r in allowed), None)
+            if matching_user:
+                chosen = matching_user
+            elif p == "instagram" and instagram_post_type in ("story", "reel"):
+                chosen = "9:16"
+            else:
+                chosen = PLATFORM_DEFAULT_ASPECT_RATIO.get(p, "1:1")
+        grouped.setdefault(chosen, []).append(p)
+
+    return list(grouped.items())
+
+
 def _get_aspect_ratios(
     platforms: List[str],
     user_ratios: Optional[List[str]] = None,
+    platform_aspect_ratios: Optional[Dict[str, str]] = None,
+    instagram_post_type: Optional[str] = None,
 ) -> List[str]:
-    """Determine needed aspect ratios from platforms.
-
-    Filters to ratios allowed for the selected platforms based on official docs:
-    - Instagram feed images (API): 4:5 to 1.91:1 (1:1, 4:5, 1.91:1)
-    - LinkedIn single image posts: 3:1 to 4:5 width:height (1:1, 4:5, 1.91:1)
-    - Facebook feed images: commonly 1:1, 4:5, 1.91:1 (9:16 is story/reel oriented)
-    """
-    priority = ["1:1", "4:5", "1.91:1", "9:16"]
-
-    if platforms:
-        allowed_sets = [set(PLATFORM_ALLOWED_ASPECT_RATIOS.get(p, ALL_ASPECT_RATIOS)) for p in platforms]
-        allowed = set.intersection(*allowed_sets) if allowed_sets else set(ALL_ASPECT_RATIOS)
-    else:
-        allowed = set(ALL_ASPECT_RATIOS)
-    if not allowed:
-        allowed = {"1:1"}
-
-    if user_ratios:
-        ratios = {r for r in user_ratios if r in allowed}
-        if ratios:
-            return [r for r in priority if r in ratios][:3]
-
-    # Auto-select based on platforms, constrained by allowed set
-    ratios = set()
-    for platform in platforms:
-        if platform == "instagram":
-            ratios.update({"1:1", "4:5"})
-        elif platform == "facebook":
-            ratios.update({"1:1", "4:5"})
-        elif platform == "linkedin":
-            ratios.update({"1.91:1", "1:1"})
-    ratios &= allowed
-
-    if not ratios:
-        ratios = {"1:1"} & allowed or {"1:1"}
-
-    # Return max 3 variants (primary + 2)
-    return [r for r in priority if r in ratios][:3]
+    """Return the deduplicated list of aspect ratios to generate."""
+    return [
+        ratio
+        for ratio, _ in _resolve_aspect_ratio_plan(
+            platforms,
+            user_ratios=user_ratios,
+            platform_aspect_ratios=platform_aspect_ratios,
+            instagram_post_type=instagram_post_type,
+        )
+    ]
 
 
 def _prepare_references(references: List[ReferenceImage]) -> List[dict]:
@@ -132,6 +226,7 @@ async def _generate_single_image(
     reference_images: List[dict],
     is_primary: bool,
     brand,
+    platforms: Optional[List[str]] = None,
 ) -> Optional[ImageVariant]:
     """Generate a single image variant via Sunburst API."""
     
@@ -139,7 +234,7 @@ async def _generate_single_image(
     width, height = _aspect_to_dimensions(aspect_ratio)
     
     # Build the prompt with brand context
-    full_prompt = _build_image_prompt(prompt, aspect_ratio, brand)
+    full_prompt = _build_image_prompt(prompt, aspect_ratio, brand, platforms=platforms)
     
     # Call Sunburst API (using OpenAI-compatible endpoint)
     try:
@@ -158,6 +253,7 @@ async def _generate_single_image(
             is_primary=is_primary,
             prompt_used=full_prompt,
             reference_image_ids=[],  # Would track actual ref IDs
+            platforms=list(platforms or []),
         )
     except Exception as e:
         logger.error(f"Sunburst API call failed: {e}")
@@ -175,7 +271,12 @@ def _aspect_to_dimensions(aspect_ratio: str) -> tuple:
     return ratios.get(aspect_ratio, (1024, 1024))
 
 
-def _build_image_prompt(base_prompt: str, aspect_ratio: str, brand) -> str:
+def _build_image_prompt(
+    base_prompt: str,
+    aspect_ratio: str,
+    brand,
+    platforms: Optional[List[str]] = None,
+) -> str:
     """Enhance prompt with brand context and technical specs."""
     parts = [base_prompt]
     
@@ -185,6 +286,8 @@ def _build_image_prompt(base_prompt: str, aspect_ratio: str, brand) -> str:
         parts.append(f"Secondary brand color: {brand.secondary_color}")
     if brand.tone:
         parts.append(f"Visual tone: {brand.tone}")
+    if platforms:
+        parts.append(f"Optimized for: {', '.join(p.title() for p in platforms)}")
     
     parts.append(f"Aspect ratio: {aspect_ratio}")
     parts.append("High quality, professional, sharp details")
@@ -310,7 +413,7 @@ def _upload_image_to_cloudinary(b64_data: str) -> Optional[str]:
         return None
 
 
-def _create_placeholder_variant(aspect_ratio: str) -> ImageVariant:
+def _create_placeholder_variant(aspect_ratio: str, platforms: Optional[List[str]] = None) -> ImageVariant:
     """Create a placeholder variant when generation fails."""
     width, height = _aspect_to_dimensions(aspect_ratio)
     return ImageVariant(
@@ -322,4 +425,5 @@ def _create_placeholder_variant(aspect_ratio: str) -> ImageVariant:
         is_primary=True,
         prompt_used="Placeholder - generation failed",
         reference_image_ids=[],
+        platforms=list(platforms or []),
     )

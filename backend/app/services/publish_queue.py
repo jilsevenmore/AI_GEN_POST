@@ -347,6 +347,13 @@ class PublishingQueue:
                 attempt.status = "retrying" if job.retry_count > 0 else "pending"
                 await db.commit()
 
+            # Eagerly load channel attributes needed after this session block closes.
+            # Accessing expired ORM attributes outside the async session triggers
+            # SQLAlchemy lazy-loading via await_only(), which crashes without
+            # greenlet_spawn ("greenlet_spawn has not been called").
+            _ = channel.access_token_encrypted
+            _ = channel.company_id
+
             previous_access_token_encrypted = channel.access_token_encrypted
 
             # Wait for rate limit

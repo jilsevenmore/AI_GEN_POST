@@ -43,25 +43,74 @@ const AUDIENCE_OPTIONS = [
   'Marketers', 'Developers', 'Small business owners', 'C-suite executives',
 ]
 
-const ASPECT_RATIOS: { value: ImageAspectRatio; label: string }[] = [
-  { value: '1:1', label: 'Square (1:1)' },
-  { value: '4:5', label: 'Portrait (4:5)' },
-  { value: '1.91:1', label: 'Landscape (1.91:1)' },
-  { value: '9:16', label: 'Story/Reel (9:16)' },
+const ASPECT_RATIOS: { value: ImageAspectRatio; label: string; shortLabel: string }[] = [
+  { value: '1:1', label: 'Square (1:1)', shortLabel: '1:1 Square' },
+  { value: '4:5', label: 'Portrait (4:5)', shortLabel: '4:5 Portrait' },
+  { value: '1.91:1', label: 'Landscape (1.91:1)', shortLabel: '1.91:1 Landscape' },
+  { value: '9:16', label: 'Story / Reel (9:16)', shortLabel: '9:16 Story/Reel' },
 ]
 
-// Allowed image aspect ratios per platform for feed/post images (official platform constraints)
-const PLATFORM_ALLOWED_ASPECT_RATIOS: Record<Platform, ImageAspectRatio[]> = {
-  instagram: ['1:1', '4:5', '1.91:1'], // IG feed API accepts 4:5 to 1.91:1 range
-  facebook: ['1:1', '4:5', '1.91:1'],
-  linkedin: ['1:1', '4:5', '1.91:1'],  // LinkedIn single image: 3:1 to 4:5 (w:h)
+// Platform-specific aspect ratio limits (feed, landscape, story/reel support differs by platform)
+const PLATFORM_ASPECT_RATIO_CONFIG: Record<
+  Platform,
+  {
+    label: string
+    allowed: ImageAspectRatio[]
+    recommended: ImageAspectRatio
+    limitHint: string
+    ratioNotes: Partial<Record<ImageAspectRatio, string>>
+  }
+> = {
+  instagram: {
+    label: 'Instagram',
+    allowed: ['1:1', '4:5', '1.91:1', '9:16'],
+    recommended: '4:5',
+    limitHint: 'Feed: 4:5 to 1.91:1 • Story / Reel: 9:16',
+    ratioNotes: {
+      '1:1': 'Feed Square',
+      '4:5': 'Feed Portrait',
+      '1.91:1': 'Feed Landscape',
+      '9:16': 'Story / Reel',
+    },
+  },
+  facebook: {
+    label: 'Facebook',
+    allowed: ['1:1', '4:5', '1.91:1', '9:16'],
+    recommended: '1:1',
+    limitHint: 'Feed: 1:1, 4:5, 1.91:1 • Story / Reel: 9:16',
+    ratioNotes: {
+      '1:1': 'Feed Square',
+      '4:5': 'Feed Portrait',
+      '1.91:1': 'Feed Landscape',
+      '9:16': 'Story / Reel',
+    },
+  },
+  linkedin: {
+    label: 'LinkedIn',
+    allowed: ['1.91:1', '1:1', '4:5'],
+    recommended: '1.91:1',
+    limitHint: 'Single image limit: 1.91:1 (Landscape) to 4:5 (Portrait)',
+    ratioNotes: {
+      '1.91:1': 'Landscape',
+      '1:1': 'Square',
+      '4:5': 'Portrait',
+    },
+  },
 }
+
+const ASPECT_RATIO_LABEL_MAP = Object.fromEntries(
+  ASPECT_RATIOS.map((a) => [a.value, a.label])
+) as Record<ImageAspectRatio, string>
 
 function getAllowedAspectRatios(platforms: Platform[]): ImageAspectRatio[] {
   if (!platforms.length) return ASPECT_RATIOS.map((a) => a.value)
-  const sets = platforms.map((p) => new Set(PLATFORM_ALLOWED_ASPECT_RATIOS[p] || []))
-  const intersection = sets.reduce((acc, s) => new Set([...acc].filter((x) => s.has(x))))
-  return ASPECT_RATIOS.map((a) => a.value).filter((v) => intersection.has(v))
+  const allowed = new Set<ImageAspectRatio>()
+  for (const p of platforms) {
+    for (const r of PLATFORM_ASPECT_RATIO_CONFIG[p]?.allowed || []) {
+      allowed.add(r)
+    }
+  }
+  return ASPECT_RATIOS.map((a) => a.value).filter((v) => allowed.has(v))
 }
 
 // Reference Picker Modal Component
@@ -225,16 +274,40 @@ export function JobFormPage() {
 
   // Aspect ratio selection for generated images
   const [selectedAspectRatios, setSelectedAspectRatios] = useState<ImageAspectRatio[]>([])
+  const [platformAspectRatios, setPlatformAspectRatios] = useState<Partial<Record<Platform, ImageAspectRatio>>>({})
   const allowedAspectRatios = getAllowedAspectRatios(selectedPlatforms || [])
 
   useEffect(() => {
+    const activePlatforms = selectedPlatforms || []
     setSelectedAspectRatios((prev) => prev.filter((r) => allowedAspectRatios.includes(r)))
+    setPlatformAspectRatios((prev) => {
+      const next: Partial<Record<Platform, ImageAspectRatio>> = {}
+      for (const p of activePlatforms) {
+        const chosen = prev[p]
+        if (chosen && PLATFORM_ASPECT_RATIO_CONFIG[p]?.allowed.includes(chosen)) {
+          next[p] = chosen
+        }
+      }
+      return next
+    })
   }, [selectedPlatforms?.join(',')])
 
   const toggleAspectRatio = (ratio: ImageAspectRatio) => {
     setSelectedAspectRatios((prev) =>
       prev.includes(ratio) ? prev.filter((r) => r !== ratio) : [...prev, ratio]
     )
+  }
+
+  const selectPlatformAspectRatio = (platform: Platform, ratio?: ImageAspectRatio) => {
+    setPlatformAspectRatios((prev) => {
+      const next = { ...prev }
+      if (!ratio || prev[platform] === ratio) {
+        delete next[platform]
+      } else {
+        next[platform] = ratio
+      }
+      return next
+    })
   }
 
   // Instagram-specific settings
@@ -268,11 +341,27 @@ export function JobFormPage() {
 
   const handlePlatformToggle = (platform: Platform) => {
     const current = selectedPlatforms || []
-    if (current.includes(platform)) {
-      setValue('platforms', current.filter((p) => p !== platform))
-    } else {
-      setValue('platforms', [...current, platform])
+    const isRemoving = current.includes(platform)
+    const nextPlatforms = isRemoving
+      ? current.filter((p) => p !== platform)
+      : [...current, platform]
+
+    // Preserve selection smoothly when transitioning between single and multiple platforms
+    if (current.length === 1 && nextPlatforms.length === 2 && selectedAspectRatios.length === 1) {
+      const singlePlatform = current[0]
+      const chosen = selectedAspectRatios[0]
+      if (PLATFORM_ASPECT_RATIO_CONFIG[singlePlatform]?.allowed.includes(chosen)) {
+        setPlatformAspectRatios((prev) => ({ ...prev, [singlePlatform]: prev[singlePlatform] || chosen }))
+      }
+    } else if (current.length > 1 && nextPlatforms.length === 1) {
+      const remaining = nextPlatforms[0]
+      const chosen = platformAspectRatios[remaining]
+      if (chosen) {
+        setSelectedAspectRatios([chosen])
+      }
     }
+
+    setValue('platforms', nextPlatforms)
   }
 
   const handleKeywordsChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -330,6 +419,14 @@ export function JobFormPage() {
       ? data.keywords.split(',').map((k) => k.trim()).filter(Boolean)
       : []
 
+    const isMultiPlatform = data.platforms.length > 1
+    const singlePlatform = data.platforms.length === 1 ? data.platforms[0] : undefined
+    const resolvedPlatformRatios: Partial<Record<Platform, ImageAspectRatio>> = isMultiPlatform
+      ? platformAspectRatios
+      : singlePlatform && selectedAspectRatios.length === 1
+      ? { [singlePlatform]: selectedAspectRatios[0] }
+      : {}
+
     // Send source context text with the job create so the AI has it from the start.
     const jobPayload: JobCreate = {
       type: jobType,
@@ -345,7 +442,8 @@ export function JobFormPage() {
       source_context: sourceFileText || undefined,
       instagram_post_type: showInstagramOptions ? instagramPostType : undefined,
       instagram_cover_image_url: showInstagramOptions && instagramCoverImageUrl ? instagramCoverImageUrl : undefined,
-      aspect_ratios: selectedAspectRatios,
+      aspect_ratios: isMultiPlatform ? [] : selectedAspectRatios,
+      platform_aspect_ratios: resolvedPlatformRatios,
       generate_image: data.generate_image,
     }
 
@@ -546,8 +644,23 @@ export function JobFormPage() {
           </div>
 
           <div className="space-y-4 border-t border-gray-200 pt-6">
+            <div>
+              <label className="label">Platforms</label>
+              <div className="flex flex-wrap gap-2">
+                {PLATFORM_OPTIONS.map((platform) => (
+                  <button key={platform.value} type="button" onClick={() => handlePlatformToggle(platform.value)}
+                    className={clsx('flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 text-sm font-medium transition-all',
+                      selectedPlatforms.includes(platform.value) ? 'border-primary-500 bg-primary-50 text-primary-700 shadow-sm' : 'border-gray-200 text-gray-600 hover:border-gray-300')} disabled={isSubmitting}>
+                    <PlatformIcon platform={platform.value} className="h-4 w-4" />
+                    <span>{platform.label}</span>
+                  </button>
+                ))}
+              </div>
+              {selectedPlatforms.length === 0 && <p className="mt-1 text-sm text-yellow-600">Select at least one platform for publishing.</p>}
+            </div>
+
             {/* Generate Image Toggle */}
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between pt-2">
               <div className="flex items-center gap-3">
                 <input
                   {...register('generate_image')}
@@ -576,46 +689,107 @@ export function JobFormPage() {
             </div>
 
             <div>
-              <label className="label">Aspect Ratios</label>
-              <div className="flex flex-wrap gap-2">
-                {ASPECT_RATIOS.filter((ar) => allowedAspectRatios.includes(ar.value)).map((ar) => {
-                  const isSelected = selectedAspectRatios.includes(ar.value)
-                  return (
-                    <button
-                      key={ar.value}
-                      type="button"
-                      onClick={() => toggleAspectRatio(ar.value)}
-                      className={clsx(
-                        'flex items-center gap-2 px-4 py-2 rounded-lg border-2 text-sm font-medium transition-all',
-                        isSelected
-                          ? 'border-primary-500 bg-primary-50 text-primary-700'
-                          : 'border-gray-200 text-gray-600 hover:border-gray-300'
-                      )} disabled={isSubmitting}>
-                      {ar.label}
-                    </button>
-                  )
-                })}
-              </div>
-              <p className="mt-1 text-sm text-gray-500">
-                Leave empty to auto-select ratios based on your chosen platforms. Available sizes are filtered by platform requirements (e.g. Instagram/LinkedIn/Facebook feed posts support 1:1, 4:5, 1.91:1).
-              </p>
+              <label className="label">
+                {selectedPlatforms.length > 1 ? 'Aspect Ratios by Platform' : 'Aspect Ratios'}
+              </label>
+
+              {selectedPlatforms.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-3 text-sm text-gray-500">
+                  Select one or more platforms above to choose aspect ratios tailored to each platform&apos;s size limits.
+                </div>
+              ) : selectedPlatforms.length === 1 ? (
+                <>
+                  <div className="mb-2 flex items-center gap-2 text-xs text-gray-500">
+                    <PlatformIcon platform={selectedPlatforms[0]} className="h-3.5 w-3.5" />
+                    <span>{PLATFORM_ASPECT_RATIO_CONFIG[selectedPlatforms[0]].limitHint}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {PLATFORM_ASPECT_RATIO_CONFIG[selectedPlatforms[0]].allowed.map((ratio) => {
+                      const isSelected = selectedAspectRatios.includes(ratio)
+                      const note = PLATFORM_ASPECT_RATIO_CONFIG[selectedPlatforms[0]].ratioNotes[ratio]
+                      return (
+                        <button
+                          key={ratio}
+                          type="button"
+                          onClick={() => toggleAspectRatio(ratio)}
+                          className={clsx(
+                            'flex items-center gap-2 px-4 py-2 rounded-lg border-2 text-sm font-medium transition-all',
+                            isSelected
+                              ? 'border-primary-500 bg-primary-50 text-primary-700'
+                              : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                          )} disabled={isSubmitting}>
+                          <span>{ASPECT_RATIO_LABEL_MAP[ratio]}</span>
+                          {note && ratio === '9:16' ? null : note && (
+                            <span className="text-xs font-normal text-gray-400">({note})</span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <p className="mt-1 text-sm text-gray-500">
+                    Leave empty to auto-select the recommended ratio ({PLATFORM_ASPECT_RATIO_CONFIG[selectedPlatforms[0]].recommended}) for {PLATFORM_ASPECT_RATIO_CONFIG[selectedPlatforms[0]].label}.
+                  </p>
+                </>
+              ) : (
+                <div className="space-y-3">
+                  <div className="space-y-2.5">
+                    {selectedPlatforms.map((platform) => {
+                      const cfg = PLATFORM_ASPECT_RATIO_CONFIG[platform]
+                      const selectedRatio = platformAspectRatios[platform]
+                      return (
+                        <div key={platform} className="rounded-xl border border-gray-200 bg-gray-50/60 p-3.5 space-y-2.5">
+                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                            <div className="flex items-center gap-2 font-medium text-sm text-gray-900">
+                              <PlatformIcon platform={platform} className="h-4 w-4" />
+                              <span>{cfg.label}</span>
+                            </div>
+                            <span className="text-xs text-gray-500">{cfg.limitHint}</span>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => selectPlatformAspectRatio(platform, undefined)}
+                              className={clsx(
+                                'px-3 py-1.5 rounded-lg border-2 text-xs sm:text-sm font-medium transition-all',
+                                !selectedRatio
+                                  ? 'border-primary-500 bg-primary-50 text-primary-700'
+                                  : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                              )}
+                              disabled={isSubmitting}
+                            >
+                              Auto ({cfg.recommended})
+                            </button>
+                            {cfg.allowed.map((ratio) => {
+                              const isSelected = selectedRatio === ratio
+                              return (
+                                <button
+                                  key={ratio}
+                                  type="button"
+                                  onClick={() => selectPlatformAspectRatio(platform, ratio)}
+                                  className={clsx(
+                                    'px-3 py-1.5 rounded-lg border-2 text-xs sm:text-sm font-medium transition-all',
+                                    isSelected
+                                      ? 'border-primary-500 bg-primary-50 text-primary-700'
+                                      : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                                  )}
+                                  disabled={isSubmitting}
+                                >
+                                  {ASPECT_RATIO_LABEL_MAP[ratio]}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <p className="text-sm text-gray-500">
+                    Each selected platform receives an image matching its own size limit (e.g., Story/Reel 9:16 for Instagram/Facebook, Landscape 1.91:1 for LinkedIn). Platforms sharing the same ratio reuse one generated image.
+                  </p>
+                </div>
+              )}
             </div>
           </>)}  
-
-            <div>
-              <label className="label">Platforms</label>
-              <div className="flex flex-wrap gap-2">
-                {PLATFORM_OPTIONS.map((platform) => (
-                  <button key={platform.value} type="button" onClick={() => handlePlatformToggle(platform.value)}
-                    className={clsx('flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 text-sm font-medium transition-all',
-                      selectedPlatforms.includes(platform.value) ? 'border-primary-500 bg-primary-50 text-primary-700 shadow-sm' : 'border-gray-200 text-gray-600 hover:border-gray-300')} disabled={isSubmitting}>
-                    <PlatformIcon platform={platform.value} className="h-4 w-4" />
-                    <span>{platform.label}</span>
-                  </button>
-                ))}
-              </div>
-              {selectedPlatforms.length === 0 && <p className="mt-1 text-sm text-yellow-600">Select at least one platform for publishing.</p>}
-            </div>
 
             <div className="border-t border-gray-200 pt-6">
               <div className="flex items-center justify-between">

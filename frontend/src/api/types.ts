@@ -111,6 +111,7 @@ export interface JobCreate {
   instagram_post_type?: string
   instagram_cover_image_url?: string
   aspect_ratios?: ImageAspectRatio[]
+  platform_aspect_ratios?: Partial<Record<Platform, ImageAspectRatio>>
   generate_image?: boolean
 }
 
@@ -135,6 +136,7 @@ export interface JobResponse extends IDMixin, TimestampMixin {
   instagram_post_type?: string
   instagram_cover_image_url?: string
   aspect_ratios?: ImageAspectRatio[]
+  platform_aspect_ratios?: Partial<Record<Platform, ImageAspectRatio>>
   generate_image?: boolean
 }
 
@@ -171,6 +173,7 @@ export interface ImageVariant {
   is_primary: boolean
   prompt_used: string
   reference_image_ids: UUID[]
+  platforms?: Platform[]
 }
 
 export interface ContentResponse extends IDMixin, TimestampMixin {
@@ -193,8 +196,16 @@ export interface RegenerateRequest {
   reference_image_ids: UUID[]
 }
 
+export interface RegeneratePlatformTextRequest {
+  platform: Platform
+  feedback: string
+  current_text?: string
+}
+
 export interface ApproveRequest {
   selected_image_id?: UUID
+  selected_image_ids?: UUID[]
+  platform_image_ids?: Partial<Record<Platform, UUID>>
   edited_text?: Record<Platform, string>
   schedule_at?: string
   channel_ids?: UUID[]

@@ -79,7 +79,7 @@ docker-compose up -d
 
 # Start server
 cd ../backend
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8080
 ```
 
 ### Frontend Setup
@@ -94,7 +94,7 @@ npm install
 npm run dev
 ```
 
-Visit `http://localhost:5173` for the frontend and `http://localhost:8000/api/v1/docs` for the API docs.
+Visit `http://localhost:5173` for the frontend and `http://localhost:8080/api/v1/docs` for the API docs.
 
 ## Phase 1 - Foundations (Current)
 

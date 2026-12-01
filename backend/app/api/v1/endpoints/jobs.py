@@ -16,6 +16,10 @@ from app.models.job import Job
 from app.models.user import User
 from app.models.brand_kit import BrandKit
 from app.services.ai.graph import run_generation_job
+from app.services.ai.nodes.generate_image import (
+    filter_aspect_ratios,
+    filter_platform_aspect_ratios,
+)
 from app.services.ai.state import JobInput, BrandKitData
 
 router = APIRouter()
@@ -31,18 +35,10 @@ async def create_job(
 ):
     """Start a new AI generation job (blog or post)."""
     platform_values = [p.value for p in job_data.platforms]
-    # Filter aspect ratios to those supported by all selected platforms (feed/post constraints)
-    platform_allowed = {
-        "instagram": {"1:1", "4:5", "1.91:1"},
-        "facebook": {"1:1", "4:5", "1.91:1"},
-        "linkedin": {"1:1", "4:5", "1.91:1"},
-    }
-    if platform_values:
-        allowed = set.intersection(*(set(platform_allowed.get(p, {"1:1","4:5","1.91:1","9:16"})) for p in platform_values)) or {"1:1"}
-    else:
-        allowed = {"1:1", "4:5", "1.91:1", "9:16"}
-    requested_ratios = [str(r.value if hasattr(r, "value") else r) for r in (job_data.aspect_ratios or [])]
-    filtered_ratios = [r for r in requested_ratios if r in allowed]
+    filtered_ratios = filter_aspect_ratios(platform_values, job_data.aspect_ratios)
+    filtered_platform_ratios = filter_platform_aspect_ratios(
+        platform_values, job_data.platform_aspect_ratios
+    )
 
     job = Job(
         company_id=current_company.id,
@@ -61,6 +57,7 @@ async def create_job(
         instagram_post_type=job_data.instagram_post_type,
         instagram_cover_image_url=job_data.instagram_cover_image_url,
         aspect_ratios=filtered_ratios,
+        platform_aspect_ratios=filtered_platform_ratios,
         generate_image=job_data.generate_image,
         status=JobStatus.pending,
         progress=0,
@@ -101,6 +98,7 @@ async def create_job(
         instagram_post_type=job_data.instagram_post_type,
         instagram_cover_image_url=job_data.instagram_cover_image_url,
         aspect_ratios=filtered_ratios,
+        platform_aspect_ratios=filtered_platform_ratios,
         generate_image=job_data.generate_image,
     )
     

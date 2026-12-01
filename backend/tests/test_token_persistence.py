@@ -58,3 +58,46 @@ async def test_persist_refreshed_channel_tokens_matches_decrypted_siblings(monke
     # Both fb_channel.id and ig_channel.id must be included in the WHERE IN clause
     in_ids = next(v for v in compiled_params.values() if isinstance(v, (list, tuple)))
     assert set(in_ids) == {fb_channel.id, ig_channel.id}
+    # Must disable synchronize_session so async ORM instances are not expired (prevents MissingGreenlet)
+    assert update_stmt.get_execution_options().get("synchronize_session") is False
+
+
+@pytest.mark.asyncio
+async def test_validate_publish_request_allows_partially_published_retry():
+    from app.api.v1.endpoints.publish import _validate_publish_request
+    from app.schemas.common import PublishRequest
+
+    company_id = uuid4()
+    content_id = uuid4()
+    channel_id = uuid4()
+
+    content = SimpleNamespace(id=content_id, company_id=company_id)
+    channel = SimpleNamespace(id=channel_id, company_id=company_id, account_name="Abit test", is_active=True)
+
+    content_res = MagicMock()
+    content_res.scalar_one_or_none.return_value = content
+
+    approved_res = MagicMock()
+    approved_res.scalar_one_or_none.return_value = content  # e.g. job.status == "published"
+
+    channels_scalars = MagicMock()
+    channels_scalars.all.return_value = [channel]
+    channels_res = MagicMock()
+    channels_res.scalars.return_value = channels_scalars
+
+    existing_scalars = MagicMock()
+    existing_scalars.all.return_value = []
+    existing_res = MagicMock()
+    existing_res.scalars.return_value = existing_scalars
+
+    mock_db = AsyncMock()
+    mock_db.execute.side_effect = [content_res, approved_res, channels_res, existing_res]
+
+    req = PublishRequest(content_id=content_id, channel_ids=[channel_id])
+    got_content, got_channels = await _validate_publish_request(req, SimpleNamespace(id=company_id), mock_db)
+
+    assert got_content is content
+    assert got_channels == [channel]
+    first_approved_stmt = mock_db.execute.call_args_list[1].args[0]
+    compiled_sql = str(first_approved_stmt.compile(compile_kwargs={"literal_binds": True}))
+    assert "'published'" in compiled_sql

@@ -47,7 +47,7 @@ class Settings(BaseSettings):
 
     # OpenAI (Fallback / image generation)
     OPENAI_API_KEY: Optional[str] = None
-    OPENAI_MODEL: str = "gpt-4o-mini"
+    OPENAI_MODEL: str = "gpt-6-luna"
     OPENAI_FALLBACK_ENABLED: bool = True
 
     # Hugging Face (Inference Providers / Hub)
