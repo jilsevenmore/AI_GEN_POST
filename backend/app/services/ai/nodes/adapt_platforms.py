@@ -9,6 +9,33 @@ logger = logging.getLogger(__name__)
 
 MAX_SOURCE_CONTEXT_CHARS = 6000
 
+# Real platform character limits and safe AI text budgets (leaving headroom for hashtags
+# so the published post never hits the platform's hard ceiling).
+PLATFORM_LIMITS: dict[str, dict[str, int | str]] = {
+    "linkedin": {"real_max": 3000, "text_max": 2700, "target": "1200-2200"},
+    "facebook": {"real_max": 63206, "text_max": 5000, "target": "800-2200"},
+    "instagram": {"real_max": 2200, "text_max": 1800, "target": "800-1500"},
+}
+
+
+def _trim_to_limit(text: str, max_chars: int) -> str:
+    """Trim text cleanly at a sentence or word boundary without exceeding max_chars."""
+    cleaned = (text or "").strip()
+    if len(cleaned) <= max_chars:
+        return cleaned
+
+    candidate = cleaned[:max_chars].rstrip()
+    # Prefer ending on a complete sentence in the second half of the budget.
+    for punct in (".", "!", "?"):
+        idx = candidate.rfind(punct)
+        if idx >= max_chars // 2:
+            return candidate[: idx + 1].rstrip()
+
+    last_space = candidate.rfind(" ")
+    if last_space > max_chars // 2:
+        return candidate[:last_space].rstrip()
+    return candidate
+
 
 def _source_context_block(source_context: str | None) -> str:
     if not source_context:
@@ -42,9 +69,13 @@ Platform Requirements:
 {platform_specs}
 
 For EACH platform, create:
-1. Platform-optimized text (do NOT include hashtags in "text"; put them only in "hashtags")
-2. Relevant hashtags (5-15), without leading '#' characters
-3. Character count
+1. Platform-optimized, high-value text (do NOT include hashtags in "text"; put them only in "hashtags"):
+   - Open with a strong hook above the feed "see more" fold (~125-140 chars).
+   - Deliver concrete, actionable insights or takeaways from the core/long-form content.
+   - End with a complete thought and a natural call-to-action.
+   - Stay comfortably within the target range and NEVER exceed the platform's max text limit (so hashtags fit below the real platform limit).
+2. Relevant hashtags (5-10 for Instagram, 3-5 for LinkedIn, 3-6 for Facebook), without leading '#' characters
+3. Exact character count of "text"
 
 Return ONLY valid JSON array:
 [
@@ -87,9 +118,13 @@ Platform Requirements:
 {platform_specs}
 
 For EACH platform, create:
-1. Platform-optimized text (do NOT include hashtags in "text"; put them only in "hashtags")
-2. Relevant hashtags (5-15), without leading '#' characters
-3. Character count
+1. Platform-optimized, high-value text (do NOT include hashtags in "text"; put them only in "hashtags"):
+   - Open with a strong hook above the feed "see more" fold (~125-140 chars).
+   - Deliver concrete, actionable insights or takeaways from the core/long-form content.
+   - End with a complete thought and a natural call-to-action.
+   - Stay comfortably within the target range and NEVER exceed the platform's max text limit (so hashtags fit below the real platform limit).
+2. Relevant hashtags (5-10 for Instagram, 3-5 for LinkedIn, 3-6 for Facebook), without leading '#' characters
+3. Exact character count of "text"
 
 Return ONLY valid JSON array:
 [
@@ -115,22 +150,22 @@ Return ONLY valid JSON array:
 
 PLATFORM_SPECS = """
 LinkedIn:
-- Professional audience, longer format OK (up to 3000 chars)
+- Professional audience, longer format OK (target 1200-2200 chars, max 2700 chars; real limit 3000 with hashtags)
 - Thought leadership style, industry insights
 - 3-5 relevant hashtags
 - Line breaks for readability
 
 Facebook:
 - General audience, conversational
-- Medium length (up to 2000 chars)
-- Engaging, community-focused
-- 3-8 hashtags
+- Engaging, value-packed length (target 800-2200 chars, max 5000 chars; real limit 63206)
+- Community-focused with a clear CTA
+- 3-6 hashtags
 - Emojis encouraged
 
 Instagram:
 - Visual-first, caption supports image
-- Short, punchy (up to 2200 chars but keep concise)
-- 10-15 hashtags (mix popular + niche)
+- Punchy and value-packed (target 800-1500 chars, max 1800 chars; real limit 2200 with hashtags)
+- 5-10 hashtags (mix popular + niche)
 - Call-to-action encouraged
 - Line breaks and emojis
 """
@@ -157,18 +192,27 @@ async def adapt_platforms_node(state: GenerationState) -> GenerationState:
     requested_specs = []
     for platform in job.platforms:
         if platform == "linkedin":
-            requested_specs.append("LinkedIn: Professional, up to 3000 chars, 3-5 hashtags")
+            requested_specs.append(
+                "LinkedIn: Professional thought leadership, target 1200-2200 chars "
+                "(strict max 2700 chars; real platform limit 3000 with hashtags), 3-5 hashtags"
+            )
         elif platform == "facebook":
-            requested_specs.append("Facebook: Conversational, up to 2000 chars, 3-8 hashtags")
+            requested_specs.append(
+                "Facebook: Conversational and engaging, target 800-2200 chars "
+                "(strict max 5000 chars; real platform limit 63206), 3-6 hashtags"
+            )
         elif platform == "instagram":
-            requested_specs.append("Instagram: Visual-first, concise, 10-15 hashtags")
+            requested_specs.append(
+                "Instagram: Visual-first and punchy with clear takeaways, target 800-1500 chars "
+                "(strict max 1800 chars; real platform limit 2200 with hashtags), 5-10 hashtags"
+            )
     
     router = get_model_router()
     
     platform_specs_text = "\n".join(requested_specs)
     prompt_text = build_adaptation_prompt(
-        core_content=core_content[:2000],
-        long_text=long_text[:3000],
+        core_content=core_content[:4000],
+        long_text=long_text[:6000],
         company_name=brand.company_name,
         tone=brand.tone or "professional",
         tagline=brand.tagline or "N/A",
@@ -202,7 +246,8 @@ async def adapt_platforms_node(state: GenerationState) -> GenerationState:
         for pc_data in platforms_data:
             if not isinstance(pc_data, dict):
                 continue
-            if pc_data.get("platform") in job.platforms:
+            platform_name = pc_data.get("platform")
+            if platform_name in job.platforms:
                 raw_tags = pc_data.get("hashtags") or []
                 clean_tags = []
                 seen_tags = set()
@@ -212,6 +257,10 @@ async def adapt_platforms_node(state: GenerationState) -> GenerationState:
                         seen_tags.add(tag.lower())
                         clean_tags.append(tag)
                 pc_data["hashtags"] = clean_tags
+                text_max = int(PLATFORM_LIMITS.get(platform_name, {}).get("text_max", 2700))
+                clean_text = _trim_to_limit(str(pc_data.get("text") or ""), text_max)
+                pc_data["text"] = clean_text
+                pc_data["character_count"] = len(clean_text)
                 platform_contents.append(PlatformContent(**pc_data))
         
         if not platform_contents:
@@ -248,27 +297,32 @@ def _create_fallback_adaptations(job, brand, core_content, long_text) -> list:
         return adaptations
     
     if "linkedin" in job.platforms:
+        linkedin_text = _trim_to_limit(long_text or core_content, int(PLATFORM_LIMITS["linkedin"]["text_max"]))
         adaptations.append(PlatformContent(
             platform="linkedin",
-            text=long_text[:2800],
+            text=linkedin_text,
             hashtags=_extract_hashtags(job.keywords, brand.company_name, 5),
-            character_count=min(len(long_text), 2800),
+            character_count=len(linkedin_text),
         ))
     
     if "facebook" in job.platforms:
+        fb_base = _trim_to_limit(core_content or long_text, int(PLATFORM_LIMITS["facebook"]["text_max"]) - 30)
+        fb_text = f"{fb_base}\n\nWhat do you think? 👇" if fb_base else "What do you think? 👇"
         adaptations.append(PlatformContent(
             platform="facebook",
-            text=core_content[:1800] + "\n\nWhat do you think? 👇",
+            text=fb_text,
             hashtags=_extract_hashtags(job.keywords, brand.company_name, 6),
-            character_count=min(len(core_content) + 20, 1800),
+            character_count=len(fb_text),
         ))
     
     if "instagram" in job.platforms:
+        ig_base = _trim_to_limit(core_content or long_text, int(PLATFORM_LIMITS["instagram"]["text_max"]) - 5)
+        ig_text = f"{ig_base} ✨" if ig_base else "✨"
         adaptations.append(PlatformContent(
             platform="instagram",
-            text=core_content[:200] + " ✨",
-            hashtags=_extract_hashtags(job.keywords, brand.company_name, 12),
-            character_count=min(len(core_content) + 10, 2200),
+            text=ig_text,
+            hashtags=_extract_hashtags(job.keywords, brand.company_name, 8),
+            character_count=len(ig_text),
         ))
     
     return adaptations
@@ -295,9 +349,9 @@ def _extract_hashtags(keywords: list, company_name: str, max_tags: int) -> list:
 
 
 PLATFORM_GUIDANCE = {
-    "linkedin": "Professional audience, thought leadership style, line breaks for readability, up to 3000 chars.",
-    "facebook": "General audience, conversational and community-focused, emojis encouraged, up to 2000 chars.",
-    "instagram": "Visual-first caption supporting the image, concise and punchy with line breaks/emojis and a CTA, up to 2200 chars.",
+    "linkedin": "Professional audience, thought leadership style, strong opening hook, concrete takeaways, target 1200-2200 chars (strict max 2700 chars; platform limit 3000 with hashtags).",
+    "facebook": "General audience, conversational and community-focused, strong opening hook, valuable insights, target 800-2200 chars (platform limit 63206 chars).",
+    "instagram": "Visual-first caption supporting the image, punchy hook and clear value, target 800-1500 chars (strict max 1800 chars; platform limit 2200 with hashtags).",
 }
 
 MAX_PLATFORM_CHAT_MESSAGES = 10
@@ -442,6 +496,8 @@ async def regenerate_platform_text(
         company_openai_only=company_openai_only,
     )
     updated_text = _extract_plain_text_response(result.generations[0].text)
+    if platform_key in PLATFORM_LIMITS:
+        updated_text = _trim_to_limit(updated_text, int(PLATFORM_LIMITS[platform_key]["text_max"]))
 
     updated_history = (
         history

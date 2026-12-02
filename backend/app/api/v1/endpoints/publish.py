@@ -109,15 +109,31 @@ async def _enqueue_publish_attempts(
 
 @router.get("/channels", response_model=List[ChannelConnection])
 async def list_channels(
+    content_id: Optional[UUID] = Query(default=None),
     current_company = Depends(get_current_company),
     db: AsyncSession = Depends(get_db),
 ):
     """List connected social channels for the current company."""
-    result = await db.execute(
+    query = (
         select(ChannelConnectionModel)
         .where(ChannelConnectionModel.company_id == current_company.id)
         .order_by(ChannelConnectionModel.connected_at.desc())
     )
+
+    if content_id is not None:
+        job_type_result = await db.execute(
+            select(Job.type)
+            .join(Content, Content.job_id == Job.id)
+            .where(
+                Content.id == content_id,
+                Content.company_id == current_company.id,
+            )
+        )
+        job_type = job_type_result.scalar_one_or_none()
+        if job_type == "blog":
+            query = query.where(ChannelConnectionModel.platform.in_(["facebook", "linkedin"]))
+
+    result = await db.execute(query)
     channels = result.scalars().all()
     
     return [
@@ -339,6 +355,17 @@ async def _validate_publish_request(
             [str(c.id) for c in channels],
         )
         raise HTTPException(status_code=404, detail="One or more channels not found or inactive")
+
+    job_type_result = await db.execute(
+        select(Job.type).where(Job.id == content.job_id)
+    )
+    if job_type_result.scalar_one_or_none() == "blog":
+        disallowed = [c.platform for c in channels if c.platform.lower() not in ("facebook", "linkedin")]
+        if disallowed:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Blog posts can only be published to Facebook and LinkedIn.",
+            )
 
     # Prevent duplicate publishing to channels that already have a sent or active attempt
     existing_result = await db.execute(

@@ -143,8 +143,8 @@ export function PublishPage() {
   const [selectedChannels, setSelectedChannels] = useState<string[]>([])
 
   const { data: channelsResponse, isLoading: channelsLoading } = useQuery({
-    queryKey: ['publish', 'channels'],
-    queryFn: () => publishApi.listChannels(),
+    queryKey: ['publish', 'channels', contentId],
+    queryFn: () => publishApi.listChannels(contentId),
   })
 
   const { data: attemptsResponse, isLoading: attemptsLoading } = useQuery({

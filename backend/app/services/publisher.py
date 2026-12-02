@@ -159,9 +159,9 @@ class BufferPublisher(Publisher):
         "linkedin": ["1.91:1", "1:1", "4:5"],
     }
     
-    # Character limits per platform
+    # Character limits per platform (actual platform limits)
     PLATFORM_CHAR_LIMITS = {
-        "instagram": 2000,
+        "instagram": 2200,
         "facebook": 63206,
         "linkedin": 3000,
     }
@@ -550,12 +550,17 @@ class BufferPublisher(Publisher):
         return content.long_text or ""
     
     def _truncate_text(self, text: str, platform: Any) -> str:
-        """Truncate text to platform limit."""
+        """Truncate text cleanly on a word boundary to fit the platform limit."""
         platform_key = getattr(platform, "value", str(platform)).lower()
         limit = self.PLATFORM_CHAR_LIMITS.get(platform_key, 2200 if platform_key == "instagram" else 3000)
         if len(text) <= limit:
             return text
-        return text[:limit - 3] + "..."
+        cutoff = max(0, limit - 3)
+        trimmed = text[:cutoff].rstrip()
+        last_space = trimmed.rfind(" ")
+        if last_space > cutoff // 2:
+            trimmed = trimmed[:last_space].rstrip()
+        return trimmed + "..."
     
     def _mode_for_schedule(self, schedule_at: Optional[datetime]) -> str:
         """Determine the sharing mode based on scheduling."""

@@ -56,7 +56,10 @@ export const reviewApi = {
 
 // Publish
 export const publishApi = {
-  listChannels: () => api.get<ChannelConnection[]>('/publish/channels'),
+  listChannels: (contentId?: string) =>
+    api.get<ChannelConnection[]>('/publish/channels', {
+      params: contentId ? { content_id: contentId } : undefined,
+    }),
   getBufferAuthUrl: () => api.get<BufferConnectResponse>('/publish/buffer/connect'),
   connectBuffer: (data: BufferConnectRequest) => 
     api.post<ChannelConnection>('/publish/buffer/connect', data),
