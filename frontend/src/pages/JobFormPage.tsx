@@ -18,7 +18,7 @@ const jobSchema = z.object({
   keywords: z.string().optional(),
   image_description: z.string().optional(),
   platforms: z.array(z.enum(['instagram', 'facebook', 'linkedin'])).default([]),
-  use_references: z.boolean().default(true),
+  use_references: z.boolean().default(false),
   instagram_post_type: z.enum(['feed', 'story', 'reel']).optional(),
   instagram_cover_image_url: z.string().url().optional().or(z.literal('')),
   aspect_ratios: z.array(z.enum(['1:1', '4:5', '1.91:1', '9:16'])).default([]),
@@ -250,7 +250,7 @@ export function JobFormPage() {
     resolver: zodResolver(jobSchema),
     defaultValues: {
       platforms: [],
-      use_references: true,
+      use_references: false,
       tone: 'Professional',
       generate_image: false,
     },
@@ -315,6 +315,15 @@ export function JobFormPage() {
   const [instagramCoverImageUrl, setInstagramCoverImageUrl] = useState<string>('')
 
   const showInstagramOptions = selectedPlatforms.includes('instagram') && jobType === 'blog'
+
+  useEffect(() => {
+    if (jobType === 'blog' && selectedPlatforms.includes('instagram')) {
+      setValue(
+        'platforms',
+        selectedPlatforms.filter((p) => p !== 'instagram')
+      )
+    }
+  }, [jobType, selectedPlatforms, setValue])
 
   const createMutation = useMutation({
     mutationFn: (data: JobCreate) => jobsApi.create(data),
@@ -437,14 +446,14 @@ export function JobFormPage() {
       keywords,
       image_description: data.image_description,
       platforms: data.platforms,
-      use_references: data.use_references,
-      reference_image_ids: selectedReferenceIds,
+      use_references: jobType === 'blog' ? false : data.use_references,
+      reference_image_ids: jobType === 'blog' ? [] : selectedReferenceIds,
       source_context: sourceFileText || undefined,
       instagram_post_type: showInstagramOptions ? instagramPostType : undefined,
       instagram_cover_image_url: showInstagramOptions && instagramCoverImageUrl ? instagramCoverImageUrl : undefined,
       aspect_ratios: isMultiPlatform ? [] : selectedAspectRatios,
       platform_aspect_ratios: resolvedPlatformRatios,
-      generate_image: data.generate_image,
+      generate_image: jobType === 'blog' ? false : data.generate_image,
     }
 
     try {
@@ -647,7 +656,7 @@ export function JobFormPage() {
             <div>
               <label className="label">Platforms</label>
               <div className="flex flex-wrap gap-2">
-                {PLATFORM_OPTIONS.map((platform) => (
+                {PLATFORM_OPTIONS.filter((platform) => jobType !== 'blog' || platform.value !== 'instagram').map((platform) => (
                   <button key={platform.value} type="button" onClick={() => handlePlatformToggle(platform.value)}
                     className={clsx('flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 text-sm font-medium transition-all',
                       selectedPlatforms.includes(platform.value) ? 'border-primary-500 bg-primary-50 text-primary-700 shadow-sm' : 'border-gray-200 text-gray-600 hover:border-gray-300')} disabled={isSubmitting}>
@@ -659,25 +668,27 @@ export function JobFormPage() {
               {selectedPlatforms.length === 0 && <p className="mt-1 text-sm text-yellow-600">Select at least one platform for publishing.</p>}
             </div>
 
-            {/* Generate Image Toggle */}
-            <div className="flex items-center justify-between pt-2">
-              <div className="flex items-center gap-3">
-                <input
-                  {...register('generate_image')}
-                  id="generate_image"
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting}
-                />
-                <label htmlFor="generate_image" className="text-sm font-semibold text-gray-700">
-                  Generate AI Image
-                </label>
-                <p className="text-xs text-gray-500">
-                  {generateImage ? 'Image will be created alongside your content' : 'Skip image generation (text only)'}
-                </p>
+            {/* Generate Image Toggle (social posts only) */}
+            {jobType !== 'blog' && (
+              <div className="flex items-center justify-between pt-2">
+                <div className="flex items-center gap-3">
+                  <input
+                    {...register('generate_image')}
+                    id="generate_image"
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting}
+                  />
+                  <label htmlFor="generate_image" className="text-sm font-semibold text-gray-700">
+                    Generate AI Image
+                  </label>
+                  <p className="text-xs text-gray-500">
+                    {generateImage ? 'Image will be created alongside your content' : 'Skip image generation (text only)'}
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
 
-            {generateImage && (
+            {jobType !== 'blog' && generateImage && (
               <>
                 <h2 className="text-lg font-semibold text-gray-900">Image Settings</h2>
 
@@ -791,49 +802,51 @@ export function JobFormPage() {
             </div>
           </>)}  
 
-            <div className="border-t border-gray-200 pt-6">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <input {...register('use_references')} id="use_references" type="checkbox"
-                    className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting} />
-                  <label htmlFor="use_references" className="text-sm text-gray-700">Use reference images from library</label>
+            {jobType !== 'blog' && (
+              <div className="border-t border-gray-200 pt-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <input {...register('use_references')} id="use_references" type="checkbox"
+                      className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting} />
+                    <label htmlFor="use_references" className="text-sm text-gray-700">Use reference images from library</label>
+                  </div>
+                  {useReferences && selectedReferenceIds.length > 0 && (
+                    <span className="badge badge-primary">{selectedReferenceIds.length} reference{selectedReferenceIds.length !== 1 ? 's' : ''} selected</span>
+                  )}
                 </div>
-                {useReferences && selectedReferenceIds.length > 0 && (
-                  <span className="badge badge-primary">{selectedReferenceIds.length} reference{selectedReferenceIds.length !== 1 ? 's' : ''} selected</span>
+
+                {useReferences && (
+                  <div className="mt-4 space-y-3">
+                    {selectedReferenceIds.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {selectedReferenceIds.map((id) => (
+                          <span key={id} className="flex items-center gap-1 px-3 py-1 bg-primary-50 text-primary-700 rounded-full text-sm">
+                            Reference #{id.slice(0, 8)}
+                            <button onClick={() => setSelectedReferenceIds(prev => prev.filter(x => x !== id))} className="ml-1 hover:text-primary-900">✕</button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => { setRefPage(1); setShowReferencePicker(true); }}
+                      className={clsx('w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 text-sm font-medium transition-colors',
+                        'border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50')}
+                      disabled={isSubmitting}
+                    >
+                      <Image className="h-4 w-4" />
+                      {selectedReferenceIds.length > 0 ? 'Change References' : 'Select Reference Images'}
+                    </button>
+                  </div>
                 )}
               </div>
-
-              {useReferences && (
-                <div className="mt-4 space-y-3">
-                  {selectedReferenceIds.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {selectedReferenceIds.map((id) => (
-                        <span key={id} className="flex items-center gap-1 px-3 py-1 bg-primary-50 text-primary-700 rounded-full text-sm">
-                          Reference #{id.slice(0, 8)}
-                          <button onClick={() => setSelectedReferenceIds(prev => prev.filter(x => x !== id))} className="ml-1 hover:text-primary-900">✕</button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => { setRefPage(1); setShowReferencePicker(true); }}
-                    className={clsx('w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 text-sm font-medium transition-colors',
-                      'border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50')}
-                    disabled={isSubmitting}
-                  >
-                    <Image className="h-4 w-4" />
-                    {selectedReferenceIds.length > 0 ? 'Change References' : 'Select Reference Images'}
-                  </button>
-                </div>
-              )}
-            </div>
+            )}
               </div>
 
           <div className="flex justify-end gap-3 border-t border-gray-200 pt-6">
             <button type="button" onClick={() => navigate('/dashboard')} className="btn-secondary" disabled={isSubmitting}>Cancel</button>
-            <button type="submit" className="btn-primary" disabled={isSubmitting || (generateImage && selectedPlatforms.length === 0)}>
+            <button type="submit" className="btn-primary" disabled={isSubmitting || (jobType !== 'blog' && generateImage && selectedPlatforms.length === 0)}>
               {isSubmitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -866,7 +879,7 @@ export function JobFormPage() {
               <span className="w-5 h-5 rounded-full bg-primary-200 text-primary-800 flex items-center justify-center text-xs flex-shrink-0">2</span>
               <span><strong>Content Draft:</strong> Writes tailored copy for each selected platform</span>
             </li>
-            {generateImage && (
+            {jobType !== 'blog' && generateImage && (
               <li className="flex items-start gap-2">
                 <span className="w-5 h-5 rounded-full bg-primary-200 text-primary-800 flex items-center justify-center text-xs flex-shrink-0">3</span>
                 <span><strong>Image Generation:</strong> Renders imagery matched to aspect ratios</span>
@@ -874,7 +887,7 @@ export function JobFormPage() {
             )}
             <li className="flex items-start gap-2">
               <span className="w-5 h-5 rounded-full bg-primary-200 text-primary-800 flex items-center justify-center text-xs flex-shrink-0">
-                {generateImage ? '4' : '3'}
+                {jobType !== 'blog' && generateImage ? '4' : '3'}
               </span>
               <span><strong>Human Review:</strong> Edit, regenerate, or publish directly</span>
             </li>
