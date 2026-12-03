@@ -11,7 +11,8 @@ import {
   Menu,
   X,
   ChevronDown,
-  Info
+  Info,
+  Users
 } from 'lucide-react'
 import { useState } from 'react'
 import clsx from 'clsx'
@@ -23,6 +24,7 @@ const navigation = [
   { name: 'Write Blog', href: '/create/blog', icon: FileText },
   { name: 'Image Library', href: '/library', icon: Image },
   { name: 'Brand Kit', href: '/brand', icon: Palette },
+  { name: 'CRM', href: '/crm', icon: Users },
   { name: 'Settings', href: '/settings', icon: Settings },
 ]
 
