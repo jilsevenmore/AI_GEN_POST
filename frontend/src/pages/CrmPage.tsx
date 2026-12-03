@@ -82,10 +82,12 @@ export function CrmPage() {
               return next
             })
           }, 5000)
-          toast({
-            message: `New lead received: ${parsed.lead.display_name || parsed.lead.email || 'Lead'}`,
-            type: 'success',
-          })
+          if (parsed?.type === 'lead_created') {
+            toast({
+              message: `New lead received: ${parsed.lead.display_name || parsed.lead.email || 'Lead'}`,
+              type: 'success',
+            })
+          }
         }
       } catch {
         // ignore parse errors

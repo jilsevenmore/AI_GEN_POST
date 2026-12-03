@@ -16,6 +16,7 @@ from app.services.scheduled_jobs import (
     reset_daily_quotas,
 )
 from app.services.publish_queue import get_publishing_queue
+from app.services.crm_service import sync_all_active_google_connections
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +100,16 @@ def start_scheduler() -> None:
         CronTrigger(hour=0, minute=0, timezone="UTC"),
         id="reset_daily_quotas",
         name="Reset daily quotas",
+        max_instances=1,
+        coalesce=True,
+    )
+
+    # Every 20 seconds - auto-sync active Google OAuth CRM sheets
+    scheduler.add_job(
+        sync_all_active_google_connections,
+        IntervalTrigger(seconds=20, timezone="UTC"),
+        id="sync_crm_google_sheets",
+        name="Auto-sync active CRM Google Sheets",
         max_instances=1,
         coalesce=True,
     )

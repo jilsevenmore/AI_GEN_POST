@@ -223,14 +223,16 @@ def _parse_datetime_safe(value: str) -> Optional[datetime]:
         return None
 
 
-async def publish_lead_event(company_id: UUID, lead: CrmLead) -> None:
+async def publish_lead_event(
+    company_id: UUID, lead: CrmLead, event_type: str = "lead_created"
+) -> None:
     """Publish new/updated lead to Redis Pub/Sub for live SSE streaming."""
     try:
         import redis.asyncio as aioredis
 
         client = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
         payload = json.dumps({
-            "type": "lead_created",
+            "type": event_type,
             "lead": {
                 "id": str(lead.id),
                 "company_id": str(lead.company_id),
@@ -277,6 +279,15 @@ async def upsert_crm_lead(
     now = datetime.now(timezone.utc)
 
     if existing:
+        changed = (
+            existing.data != filtered_data
+            or (display_name and existing.display_name != display_name)
+            or (email and existing.email != email)
+            or (phone and existing.phone != phone)
+        )
+        if not changed:
+            return existing, False
+
         existing.data = filtered_data
         existing.display_name = display_name or existing.display_name
         existing.email = email or existing.email
@@ -289,6 +300,7 @@ async def upsert_crm_lead(
             connection.status = "active"
         await db.commit()
         await db.refresh(existing)
+        await publish_lead_event(connection.company_id, existing, event_type="lead_updated")
         return existing, False
 
     lead = CrmLead(
@@ -446,3 +458,32 @@ async def fetch_sheet_rows(access_token: str, spreadsheet_id: str, sheet_name: s
         if any(str(v).strip() for v in row_dict.values()):
             rows_out.append((row_idx, row_dict))
     return [h for h in headers if h], rows_out
+
+
+async def sync_all_active_google_connections() -> None:
+    """Periodic background sync for active Google-OAuth CRM connections."""
+    from app.db.session import AsyncSessionLocal
+
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(
+            select(CrmConnection).where(
+                CrmConnection.is_active.is_(True),
+                CrmConnection.access_token_encrypted.is_not(None),
+                CrmConnection.spreadsheet_id.is_not(None),
+                CrmConnection.sheet_name.is_not(None),
+            )
+        )
+        connections = result.scalars().all()
+        for conn in connections:
+            try:
+                access_token = await get_valid_google_access_token(db, conn)
+                _, rows = await fetch_sheet_rows(
+                    access_token, conn.spreadsheet_id, conn.sheet_name
+                )
+                for row_num, row_dict in rows:
+                    ext_id = f"{conn.spreadsheet_id}:{conn.sheet_name}:{row_num}"
+                    await upsert_crm_lead(db, conn, row_dict, external_row_id=ext_id)
+            except Exception as exc:
+                logger.warning("Background CRM Google Sheet sync failed for %s: %s", conn.id, exc)
+                conn.last_error = str(exc)[:500]
+                await db.commit()

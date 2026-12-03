@@ -2,19 +2,13 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   X,
-  Check,
-  Copy,
-  ArrowUp,
-  ArrowDown,
   Loader2,
-  Sparkles,
   FileSpreadsheet,
   Webhook,
-  Columns,
   ExternalLink,
   Trash2,
 } from 'lucide-react'
-import { crmApi, CrmConnection, SelectedColumnConfig, ColumnRole } from '../api/crm'
+import { crmApi, CrmConnection, SelectedColumnConfig } from '../api/crm'
 import { useToast } from './Toast'
 
 interface CrmSetupModalProps {
@@ -35,7 +29,7 @@ export function CrmSetupModal({
   const { toast } = useToast()
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') =>
     toast({ message, type })
-  const [step, setStep] = useState<1 | 2 | 3>(1)
+  const [step, setStep] = useState<1 | 2>(1)
   const [conn, setConn] = useState<CrmConnection | null>(existingConnection || null)
   const [name, setName] = useState(existingConnection?.name || 'Google Form Leads')
   const [spreadsheetName, setSpreadsheetName] = useState(existingConnection?.spreadsheet_name || '')
@@ -53,7 +47,6 @@ export function CrmSetupModal({
   const [spreadsheets, setSpreadsheets] = useState<{ id: string; name: string }[]>([])
   const [sheetTabs, setSheetTabs] = useState<{ sheet_name: string; headers: string[] }[]>([])
   const [loading, setLoading] = useState(false)
-  const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
   useEffect(() => {
     if (isOpen) {
@@ -78,13 +71,6 @@ export function CrmSetupModal({
   }, [isOpen, existingConnection])
 
   if (!isOpen) return null
-
-  const copyText = async (label: string, text: string) => {
-    await navigator.clipboard.writeText(text)
-    setCopiedKey(label)
-    showToast(`${label} copied to clipboard`, 'success')
-    setTimeout(() => setCopiedKey(null), 2000)
-  }
 
   const handleCreateOrNext = async () => {
     setLoading(true)
@@ -175,7 +161,7 @@ export function CrmSetupModal({
     }
   }
 
-  const handleApplyManualHeaders = async () => {
+  const handleSaveSheetAndActivate = async () => {
     if (!conn) return
     const headers =
       availableCols.length > 0
@@ -188,23 +174,32 @@ export function CrmSetupModal({
       showToast('Select a Google Sheet tab or enter at least one column header', 'error')
       return
     }
+    const cleanSelected = selectedCols.filter((c) => headers.includes(c.key))
+    if (availableCols.length > 0 && cleanSelected.length === 0) {
+      showToast('Select at least one column to display in the CRM tab', 'error')
+      return
+    }
     setLoading(true)
     try {
-      const updated = await crmApi.updateConnection(conn.id, {
+      let finalConn = await crmApi.updateConnection(conn.id, {
         spreadsheet_name: spreadsheetName.trim() || 'Google Form Sheet',
         sheet_name: sheetName.trim() || 'Form Responses 1',
         available_columns: headers,
-        ...(selectedCols.length > 0 ? { selected_columns: selectedCols } : {}),
+        ...(cleanSelected.length > 0 ? { selected_columns: cleanSelected } : {}),
+        is_active: true,
+        status: 'active',
       })
-      let finalConn = updated
-      if (selectedCols.length === 0) {
-        finalConn = await crmApi.discoverColumns(updated.id, { headers })
+      if (cleanSelected.length === 0) {
+        finalConn = await crmApi.discoverColumns(finalConn.id, { headers })
+        finalConn = await crmApi.updateConnection(finalConn.id, {
+          is_active: true,
+          status: 'active',
+        })
       }
       setConn(finalConn)
-      setAvailableCols(finalConn.available_columns)
-      setSelectedCols(finalConn.selected_columns)
       onSaved(finalConn)
-      setStep(3)
+      showToast('CRM sheet & columns saved! Auto-sync is active.', 'success')
+      onClose()
     } catch {
       showToast('Failed to save sheet columns', 'error')
     } finally {
@@ -226,63 +221,6 @@ export function CrmSetupModal({
         ...cleanSelected,
         { key: colKey, label: colKey, role: null, order: cleanSelected.length },
       ])
-    }
-  }
-
-  const moveColumn = (index: number, direction: -1 | 1) => {
-    const target = index + direction
-    if (target < 0 || target >= selectedCols.length) return
-    const next = [...selectedCols]
-    const [moved] = next.splice(index, 1)
-    next.splice(target, 0, moved)
-    setSelectedCols(next.map((c, idx) => ({ ...c, order: idx })))
-  }
-
-  const updateColField = (
-    colKey: string,
-    patch: Partial<{ label: string; role: ColumnRole }>
-  ) => {
-    setSelectedCols(selectedCols.map((c) => (c.key === colKey ? { ...c, ...patch } : c)))
-  }
-
-  const handleSaveColumnsAndFinish = async () => {
-    if (!conn) return
-    if (selectedCols.length === 0) {
-      showToast('Select at least one column to display in the CRM tab', 'error')
-      return
-    }
-    setLoading(true)
-    try {
-      const updated = await crmApi.updateConnection(conn.id, {
-        selected_columns: selectedCols,
-        is_active: true,
-        status: 'active',
-      })
-      setConn(updated)
-      onSaved(updated)
-      showToast('CRM column configuration saved!', 'success')
-      onClose()
-    } catch {
-      showToast('Failed to save column selection', 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleSendTestLead = async () => {
-    if (!conn) return
-    setLoading(true)
-    try {
-      await crmApi.updateConnection(conn.id, {
-        selected_columns: selectedCols,
-        is_active: true,
-      })
-      await crmApi.sendTestLead(conn.id)
-      showToast('Test lead ingested! Check the CRM tab.', 'success')
-    } catch {
-      showToast('Failed to send test lead', 'error')
-    } finally {
-      setLoading(false)
     }
   }
 
@@ -323,8 +261,7 @@ export function CrmSetupModal({
         <div className="px-6 py-3 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center gap-2 sm:gap-4 text-xs font-medium shrink-0">
           {[
             { id: 1, label: '1. Tenant Connection', icon: Webhook },
-            { id: 2, label: '2. Google Sheet & Headers', icon: FileSpreadsheet },
-            { id: 3, label: '3. Columns & Webhook Script', icon: Columns },
+            { id: 2, label: '2. Google Sheet & Columns', icon: FileSpreadsheet },
           ].map((item) => {
             const Icon = item.icon
             const active = step === item.id
@@ -334,7 +271,7 @@ export function CrmSetupModal({
                 key={item.id}
                 type="button"
                 disabled={!conn && item.id > 1}
-                onClick={() => conn && setStep(item.id as 1 | 2 | 3)}
+                onClick={() => conn && setStep(item.id as 1 | 2)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors ${
                   active
                     ? 'bg-primary-600 text-white'
@@ -571,162 +508,6 @@ export function CrmSetupModal({
               </div>
             </div>
           )}
-
-          {step === 3 && conn && (
-            <div className="space-y-5">
-              {/* Column Selector */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <div>
-                    <h4 className="text-sm font-semibold text-gray-900">
-                      Select Columns to Keep & Display
-                    </h4>
-                    <p className="text-xs text-gray-500">
-                      Unchecked columns are discarded on ingestion so your CRM stays clean.
-                    </p>
-                  </div>
-                  <span className="text-xs font-medium text-primary-700 bg-primary-50 px-2.5 py-1 rounded-full">
-                    {selectedCols.length} of {availableCols.length} selected
-                  </span>
-                </div>
-
-                <div className="border border-gray-200 rounded-xl divide-y divide-gray-100 max-h-60 overflow-y-auto">
-                  {availableCols.map((colKey) => {
-                    const selectedIdx = selectedCols.findIndex((c) => c.key === colKey)
-                    const selected = selectedIdx >= 0 ? selectedCols[selectedIdx] : null
-                    return (
-                      <div
-                        key={colKey}
-                        className="px-3 py-2.5 flex flex-wrap items-center gap-3 text-xs bg-white hover:bg-gray-50"
-                      >
-                        <label className="flex items-center gap-2 min-w-[150px] cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(selected)}
-                            onChange={() => toggleColumn(colKey)}
-                            className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                          />
-                          <span className="font-medium text-gray-800 truncate">{colKey}</span>
-                        </label>
-
-                        {selected && (
-                          <>
-                            <input
-                              type="text"
-                              value={selected.label}
-                              onChange={(e) => updateColField(colKey, { label: e.target.value })}
-                              placeholder="Display label"
-                              className="input py-1 px-2 text-xs w-36"
-                            />
-                            <select
-                              value={selected.role || ''}
-                              onChange={(e) =>
-                                updateColField(colKey, {
-                                  role: (e.target.value || null) as ColumnRole,
-                                })
-                              }
-                              className="input py-1 px-2 text-xs w-36"
-                            >
-                              <option value="">Custom Field</option>
-                              <option value="name">Primary Name</option>
-                              <option value="email">Email</option>
-                              <option value="phone">Phone</option>
-                              <option value="submitted_at">Submission Time</option>
-                            </select>
-                            <div className="ml-auto flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => moveColumn(selectedIdx, -1)}
-                                disabled={selectedIdx === 0}
-                                className="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-30"
-                              >
-                                <ArrowUp className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => moveColumn(selectedIdx, 1)}
-                                disabled={selectedIdx === selectedCols.length - 1}
-                                className="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-30"
-                              >
-                                <ArrowDown className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {/* Live Sync Instructions + Apps Script */}
-              <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950 space-y-2">
-                <p className="font-semibold text-sm text-blue-900">
-                  How to Enable Live Sync (2-Minute Setup)
-                </p>
-                <ol className="list-decimal list-inside space-y-1 text-blue-900/90">
-                  <li>
-                    Open your Google Sheet (<strong>{sheetName || 'Form Responses 1'}</strong>) and click{' '}
-                    <strong>Extensions → Apps Script</strong>.
-                  </li>
-                  <li>
-                    Click <strong>Copy Apps Script</strong> below, replace the editor code, and press{' '}
-                    <strong>Save</strong> (<kbd className="px-1 py-0.5 bg-white rounded border border-blue-200">Ctrl+S</kbd>).
-                  </li>
-                  <li>
-                    In Apps Script, click the <strong>Triggers</strong> (clock icon) on the left →{' '}
-                    <strong>+ Add Trigger</strong>.
-                  </li>
-                  <li>
-                    Set Function: <code>onFormSubmit</code>, Event source: <strong>From spreadsheet</strong>, Event type:{' '}
-                    <strong>On form submit</strong> (or <strong>On change</strong> for ad/CRM sheets), then click{' '}
-                    <strong>Save</strong> and allow permissions.
-                  </li>
-                </ol>
-                <p className="text-[11px] text-blue-800 pt-1">
-                  Optional: If you prefer not to use Apps Script, you can skip this and click <strong>Sync Sheet</strong> in the <strong>CRM</strong> tab anytime.
-                </p>
-              </div>
-
-              {/* Webhook & Apps Script */}
-              <div className="p-4 rounded-xl bg-gray-900 text-gray-100 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-emerald-400">
-                    Webhook & Google Apps Script (Real-Time Sync)
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => copyText('Webhook URL', conn.webhook_url)}
-                      className="text-xs px-2.5 py-1 rounded bg-gray-800 hover:bg-gray-700 flex items-center gap-1"
-                    >
-                      {copiedKey === 'Webhook URL' ? (
-                        <Check className="h-3 w-3 text-emerald-400" />
-                      ) : (
-                        <Copy className="h-3 w-3" />
-                      )}
-                      Copy URL
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => copyText('Apps Script', conn.apps_script_snippet)}
-                      className="text-xs px-2.5 py-1 rounded bg-primary-600 hover:bg-primary-500 flex items-center gap-1"
-                    >
-                      {copiedKey === 'Apps Script' ? (
-                        <Check className="h-3 w-3" />
-                      ) : (
-                        <Copy className="h-3 w-3" />
-                      )}
-                      Copy Apps Script
-                    </button>
-                  </div>
-                </div>
-                <pre className="text-[11px] leading-relaxed overflow-x-auto max-h-40 text-gray-300 font-mono">
-                  {conn.apps_script_snippet}
-                </pre>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Footer */}
@@ -760,35 +541,13 @@ export function CrmSetupModal({
             {step === 2 && (
               <button
                 type="button"
-                onClick={handleApplyManualHeaders}
+                onClick={handleSaveSheetAndActivate}
                 disabled={loading}
                 className="btn-primary px-4 py-2 text-sm flex items-center gap-2"
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                Save Sheet & Pick Columns
+                Save & Activate CRM
               </button>
-            )}
-            {step === 3 && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleSendTestLead}
-                  disabled={loading}
-                  className="btn-secondary px-3 py-2 text-sm flex items-center gap-1.5"
-                >
-                  <Sparkles className="h-4 w-4 text-primary-600" />
-                  Send Test Lead
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveColumnsAndFinish}
-                  disabled={loading}
-                  className="btn-primary px-4 py-2 text-sm flex items-center gap-2"
-                >
-                  {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Save & Activate CRM
-                </button>
-              </>
             )}
           </div>
         </div>
