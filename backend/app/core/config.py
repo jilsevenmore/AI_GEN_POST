@@ -121,9 +121,10 @@ class Settings(BaseSettings):
     ENABLE_FREE_MODELS_FIRST: bool = True
     ENABLE_SAFETY_CHECK: bool = False
 
-    # Email (Password Reset) - Free mailer compatible
-    # Set SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS in .env to send real emails.
-    # In development, emails are logged to console + reset_codes.log file.
+    # Email (Password Reset) - Brevo API or SMTP
+    # Set BREVO_API_KEY in .env to send via Brevo HTTP API, or SMTP_* for SMTP.
+    # In development (neither configured), emails are logged to console + reset_codes.log file.
+    BREVO_API_KEY: Optional[str] = None
     SMTP_HOST: Optional[str] = None
     SMTP_PORT: int = 587
     SMTP_USER: Optional[str] = None
