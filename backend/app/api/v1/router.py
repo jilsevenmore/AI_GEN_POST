@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import auth, jobs, logs, review, publish, library, brand, health, legal, beta
+from app.api.v1.endpoints import auth, jobs, logs, review, publish, library, brand, health, legal, beta, crm
 
 api_router = APIRouter()
 
@@ -32,3 +32,6 @@ api_router.include_router(legal.router, prefix="/legal", tags=["Legal"])
 
 # Beta Program
 api_router.include_router(beta.router, prefix="/beta", tags=["Beta"])
+
+# CRM (Google Sheets / Form Leads)
+api_router.include_router(crm.router, prefix="/crm", tags=["CRM"])

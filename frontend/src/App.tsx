@@ -11,10 +11,12 @@ import { LibraryPage } from './pages/LibraryPage'
 import { BrandKitPage } from './pages/BrandKitPage'
 import { PublishPage } from './pages/PublishPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { CrmPage } from './pages/CrmPage'
 import { LegalPage } from './pages/LegalPage'
 import { OnboardingPage } from './pages/OnboardingPage'
 import { BetaDashboardPage } from './pages/BetaDashboardPage'
 import { BufferCallbackPage } from './pages/BufferCallbackPage'
+import { GoogleCallbackPage } from './pages/GoogleCallbackPage'
 import { useAuth } from './hooks/useAuth'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -81,6 +83,7 @@ export default function App() {
 
         {/* OAuth callbacks */}
         <Route path="/auth/buffer/callback" element={<BufferCallbackPage />} />
+        <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
 
         {/* Protected app routes */}
         <Route path="/" element={
@@ -94,6 +97,7 @@ export default function App() {
           <Route path="review/:jobId" element={<ReviewPage />} />
           <Route path="library" element={<LibraryPage />} />
           <Route path="brand" element={<BrandKitPage />} />
+          <Route path="crm" element={<CrmPage />} />
           <Route path="publish/:contentId" element={<PublishPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="legal/:page" element={<LegalPage />} />

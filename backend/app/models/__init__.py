@@ -9,6 +9,7 @@ from app.models.channel import ChannelConnection
 from app.models.publish import PublishAttempt
 from app.models.quota import Quota
 from app.models.beta import BetaUser, BetaFeedback, OnboardingStep, BetaMetrics
+from app.models.crm import CrmConnection, CrmLead
 
 __all__ = [
     "Company",
@@ -24,4 +25,6 @@ __all__ = [
     "BetaFeedback",
     "OnboardingStep",
     "BetaMetrics",
+    "CrmConnection",
+    "CrmLead",
 ]

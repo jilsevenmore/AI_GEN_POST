@@ -93,6 +93,12 @@ class Settings(BaseSettings):
     BUFFER_API_BASE: str = "https://api.bufferapp.com/1"
     BUFFER_RATE_LIMIT_RPM: int = 100  # per 15 min per app
 
+    # Google Sheets / CRM OAuth (optional; webhook mode works without OAuth)
+    GOOGLE_CLIENT_ID: Optional[str] = None
+    GOOGLE_CLIENT_SECRET: Optional[str] = None
+    GOOGLE_REDIRECT_URI: str = "http://localhost:5173/auth/google/callback"
+    CRM_PUBLIC_BASE_URL: str = "http://localhost:8000"
+
     # Advertising Pixels (Step 5)
     META_PIXEL_ID: Optional[str] = None
     GOOGLE_MEASUREMENT_ID: Optional[str] = None

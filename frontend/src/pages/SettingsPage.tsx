@@ -4,9 +4,12 @@ import { useAuth } from '../hooks/useAuth'
 import { 
   User, Key, Shield, Globe, Database, 
   Loader2, AlertCircle, CheckCircle, ExternalLink,
-  ChevronRight, Trash2, Image, FileText, Share2, Layers
+  ChevronRight, Trash2, Image, FileText, Share2, Layers, Users
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { publishApi } from '../api/services'
+import { crmApi } from '../api/crm'
+import { CrmSetupModal } from '../components/CrmSetupModal'
 import type { ChannelConnection } from '../api/types'
 import clsx from 'clsx'
 import { formatDistanceToNow, format } from 'date-fns'
@@ -20,11 +23,18 @@ export function SettingsPage() {
   const { toast } = useToast()
   const [activeTab, setActiveTab] = useState<'account' | 'channels' | 'security' | 'integrations' | 'legal'>('account')
   const [disconnectingChannel, setDisconnectingChannel] = useState<string | null>(null)
+  const [crmModalOpen, setCrmModalOpen] = useState(false)
 
   const { data: channelsResponse, isLoading: channelsLoading } = useQuery({
     queryKey: ['publish', 'channels'],
     queryFn: () => publishApi.listChannels(),
   })
+
+  const { data: crmConnections = [] } = useQuery({
+    queryKey: ['crm', 'connections'],
+    queryFn: () => crmApi.listConnections(),
+  })
+  const activeCrmConnection = crmConnections[0] || null
 
   const disconnectMutation = useMutation({
     mutationFn: (channelId: string) => publishApi.disconnectChannel(channelId),
@@ -389,7 +399,54 @@ export function SettingsPage() {
                       <span className="text-blue-700 font-semibold">{channels.length} Connected</span>
                     </div>
                   </div>
+
+                  {/* CRM & Google Form Lead Sync */}
+                  <div className="card p-5 border border-gray-200 rounded-xl flex flex-col justify-between">
+                    <div>
+                      <div className="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center text-indigo-600 mb-3">
+                        <Users className="h-5 w-5" />
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-semibold text-gray-900 text-sm">CRM & Lead Sync</h4>
+                        {activeCrmConnection && (
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                            {activeCrmConnection.lead_count} Leads
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-600 mt-1.5 leading-relaxed">
+                        Connect your tenant&apos;s Google Form / Sheet via webhook, choose which columns to keep, and stream live leads to the CRM tab.
+                      </p>
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setCrmModalOpen(true)}
+                        className="btn-primary px-3 py-1.5 text-xs font-semibold"
+                      >
+                        {activeCrmConnection ? 'Manage CRM' : 'Connect CRM'}
+                      </button>
+                      {activeCrmConnection ? (
+                        <Link
+                          to="/crm"
+                          className="text-indigo-600 hover:text-indigo-700 font-semibold"
+                        >
+                          Open CRM Tab →
+                        </Link>
+                      ) : (
+                        <span className="text-gray-400">Not connected</span>
+                      )}
+                    </div>
+                  </div>
                 </div>
+
+                <CrmSetupModal
+                  isOpen={crmModalOpen}
+                  onClose={() => setCrmModalOpen(false)}
+                  existingConnection={activeCrmConnection}
+                  onSaved={() => queryClient.invalidateQueries({ queryKey: ['crm', 'connections'] })}
+                  onDeleted={() => queryClient.invalidateQueries({ queryKey: ['crm', 'connections'] })}
+                />
               </div>
             )}
 
