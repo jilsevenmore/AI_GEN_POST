@@ -1,6 +1,19 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, Link2, Loader2, RefreshCw, Send, Unplug, X, AlertCircle } from 'lucide-react'
+import { formatDistanceToNow } from 'date-fns'
+import {
+  CheckCircle2,
+  Link2,
+  Loader2,
+  RefreshCw,
+  Send,
+  Unplug,
+  X,
+  AlertCircle,
+  Copy,
+  Check,
+} from 'lucide-react'
 import { crmApi } from '../api/crm'
 import { useToast } from './Toast'
 
@@ -17,6 +30,26 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [tenantSlug, setTenantSlug] = useState('')
+  const [copiedUrl, setCopiedUrl] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
+
+  const handleCopyUrl = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopiedUrl(true)
+      setTimeout(() => setCopiedUrl(false), 1800)
+    } catch {
+      toast({ message: 'Failed to copy webhook URL', type: 'error' })
+    }
+  }
 
   const { data: connection, isLoading } = useQuery({
     queryKey: ['crm', 'sweven', 'connection'],
@@ -82,9 +115,14 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
 
   if (!open) return null
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-lg overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
@@ -107,22 +145,39 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
             </div>
           ) : connection?.is_active ? (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1.5">
-                <div className="flex items-center justify-between">
+              <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
-                    <CheckCircle2 className="h-4 w-4" />
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
                     Connected to {connection.sweven_tenant_name || connection.sweven_tenant_slug}
                   </span>
-                  <span className="text-[11px] font-mono text-emerald-700">
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[11px] font-mono text-emerald-800">
                     {connection.sweven_tenant_slug}
                   </span>
                 </div>
-                <p className="text-xs text-emerald-700 break-all">{connection.webhook_url}</p>
-                {connection.connected_by_email && (
-                  <p className="text-[11px] text-emerald-600">
-                    Authorized by {connection.connected_by_email}
-                  </p>
-                )}
+                <div className="flex items-center gap-2 bg-white/80 border border-emerald-200/80 rounded-lg px-2.5 py-1.5">
+                  <code className="text-[11px] text-emerald-800 font-mono truncate flex-1" title={connection.webhook_url}>
+                    {connection.webhook_url}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyUrl(connection.webhook_url)}
+                    className="p-1 rounded text-emerald-700 hover:bg-emerald-100 shrink-0 transition-colors"
+                    title="Copy webhook URL"
+                  >
+                    {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-700">
+                  {connection.connected_by_email && (
+                    <span>Authorized by {connection.connected_by_email}</span>
+                  )}
+                  {connection.last_synced_at && (
+                    <span className="text-emerald-600">
+                      Last synced {formatDistanceToNow(new Date(connection.last_synced_at), { addSuffix: true })}
+                    </span>
+                  )}
+                </div>
               </div>
 
               {connection.last_error && (
@@ -150,7 +205,7 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
                   disabled={retryMutation.isPending}
                   className="btn-secondary px-3.5 py-2 text-xs inline-flex items-center gap-1.5"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
+                  <RefreshCw className={`h-3.5 w-3.5 ${retryMutation.isPending ? 'animate-spin' : ''}`} />
                   Retry Failed
                 </button>
                 <button
@@ -158,36 +213,59 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
                   disabled={disconnectMutation.isPending}
                   className="ml-auto px-3.5 py-2 text-xs rounded-lg border border-red-200 text-red-600 hover:bg-red-50 inline-flex items-center gap-1.5"
                 >
-                  <Unplug className="h-3.5 w-3.5" />
+                  {disconnectMutation.isPending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Unplug className="h-3.5 w-3.5" />
+                  )}
                   Disconnect
                 </button>
               </div>
 
               {deliveries.length > 0 && (
                 <div>
-                  <h3 className="text-xs font-semibold text-gray-700 mb-2">Recent Deliveries</h3>
-                  <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden">
-                    {deliveries.map((d) => (
-                      <div key={d.id} className="px-3 py-2 text-xs flex items-center justify-between gap-2">
-                        <div>
-                          <span className="font-medium text-gray-800">{d.event_type}</span>
-                          {d.last_error && (
-                            <p className="text-[11px] text-red-600 truncate max-w-[260px]">{d.last_error}</p>
-                          )}
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="text-xs font-semibold text-gray-700">Recent Deliveries</h3>
+                    <span className="text-[11px] text-gray-400">
+                      Last {deliveries.length} {deliveries.length === 1 ? 'event' : 'events'}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl max-h-56 overflow-y-auto">
+                    {deliveries.map((d) => {
+                      const timestamp = d.delivered_at || d.created_at
+                      return (
+                        <div key={d.id} className="px-3 py-2 text-xs flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-gray-800">{d.event_type}</span>
+                              {d.attempt_count > 1 && (
+                                <span className="text-[10px] text-gray-400">
+                                  ({d.attempt_count} attempts)
+                                </span>
+                              )}
+                            </div>
+                            {d.last_error ? (
+                              <p className="text-[11px] text-red-600 truncate max-w-[260px]">{d.last_error}</p>
+                            ) : timestamp ? (
+                              <p className="text-[11px] text-gray-400">
+                                {formatDistanceToNow(new Date(timestamp), { addSuffix: true })}
+                              </p>
+                            ) : null}
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${
+                              d.status === 'delivered'
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : d.status === 'failed'
+                                ? 'bg-red-100 text-red-700'
+                                : 'bg-amber-100 text-amber-700'
+                            }`}
+                          >
+                            {d.status} {d.http_status ? `(${d.http_status})` : ''}
+                          </span>
                         </div>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                            d.status === 'delivered'
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : d.status === 'failed'
-                              ? 'bg-red-100 text-red-700'
-                              : 'bg-amber-100 text-amber-700'
-                          }`}
-                        >
-                          {d.status} {d.http_status ? `(${d.http_status})` : ''}
-                        </span>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 </div>
               )}
@@ -273,6 +351,7 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

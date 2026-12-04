@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Users,
@@ -43,6 +44,15 @@ export function CrmPage() {
   const [swevenModalOpen, setSwevenModalOpen] = useState(false)
   const [sseConnected, setSseConnected] = useState(false)
   const [highlightedIds, setHighlightedIds] = useState<Set<string>>(new Set())
+
+  useEffect(() => {
+    if (!selectedLead) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedLead(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [selectedLead])
 
   const { data: swevenConnection } = useQuery({
     queryKey: ['crm', 'sweven', 'connection'],
@@ -170,6 +180,10 @@ export function CrmPage() {
   }
 
   const leads = leadsData?.items || []
+  const totalLeads = leadsData?.total ?? 0
+  const pageSize = leadsData?.page_size ?? 25
+  const totalPages = Math.max(1, Math.ceil(totalLeads / pageSize))
+  const hasActiveFilters = Boolean(search.trim() || statusFilter !== 'all')
 
   if (connLoading) {
     return (
@@ -281,19 +295,19 @@ export function CrmPage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="card p-4">
               <p className="text-xs font-medium text-gray-500">Total Leads</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{summary.total}</p>
+              <p className="text-2xl font-bold text-gray-900 mt-1 tabular-nums">{summary.total}</p>
             </div>
             <div className="card p-4">
               <p className="text-xs font-medium text-gray-500">New Today</p>
-              <p className="text-2xl font-bold text-blue-600 mt-1">{summary.today_count}</p>
+              <p className="text-2xl font-bold text-blue-600 mt-1 tabular-nums">{summary.today_count}</p>
             </div>
             <div className="card p-4">
               <p className="text-xs font-medium text-gray-500">Qualified</p>
-              <p className="text-2xl font-bold text-purple-600 mt-1">{summary.qualified_count}</p>
+              <p className="text-2xl font-bold text-purple-600 mt-1 tabular-nums">{summary.qualified_count}</p>
             </div>
             <div className="card p-4">
               <p className="text-xs font-medium text-gray-500">Won</p>
-              <p className="text-2xl font-bold text-emerald-600 mt-1">{summary.won_count}</p>
+              <p className="text-2xl font-bold text-emerald-600 mt-1 tabular-nums">{summary.won_count}</p>
             </div>
           </div>
 
@@ -309,8 +323,21 @@ export function CrmPage() {
                   setPage(1)
                 }}
                 placeholder="Search name, email, phone, or notes..."
-                className="input pl-9 w-full text-sm"
+                className="input pl-9 pr-8 w-full text-sm"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('')
+                    setPage(1)
+                  }}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-gray-600 rounded"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -375,7 +402,26 @@ export function CrmPage() {
                         colSpan={Math.max(displayColumns.length, 1) + 2}
                         className="py-12 text-center text-sm text-gray-500"
                       >
-                        No leads yet. Submit your Google Form or click <strong>Send Test Lead</strong> above.
+                        {hasActiveFilters ? (
+                          <div className="space-y-2">
+                            <p>No leads match your current filter.</p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSearch('')
+                                setStatusFilter('all')
+                                setPage(1)
+                              }}
+                              className="text-xs font-medium text-primary-600 hover:text-primary-700 underline"
+                            >
+                              Clear filters
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            No leads yet. Submit your Google Form or click <strong>Send Test Lead</strong> above.
+                          </>
+                        )}
                       </td>
                     </tr>
                   ) : (
@@ -394,14 +440,19 @@ export function CrmPage() {
                           )}
                         >
                           {displayColumns.length > 0 ? (
-                            displayColumns.map((col) => (
-                              <td
-                                key={col.key}
-                                className="px-4 py-3 text-gray-800 max-w-[240px] truncate"
-                              >
-                                {String(lead.data?.[col.key] ?? '—')}
-                              </td>
-                            ))
+                            displayColumns.map((col) => {
+                              const rawVal = lead.data?.[col.key]
+                              const displayVal = String(rawVal ?? '—')
+                              return (
+                                <td
+                                  key={col.key}
+                                  title={rawVal != null ? displayVal : undefined}
+                                  className="px-4 py-3 text-gray-800 max-w-[240px] truncate"
+                                >
+                                  {displayVal}
+                                </td>
+                              )
+                            })
                           ) : (
                             <td className="px-4 py-3 text-gray-800 font-medium">
                               {lead.display_name || lead.email || 'Unnamed Lead'}
@@ -443,14 +494,49 @@ export function CrmPage() {
                 </tbody>
               </table>
             </div>
+
+            {totalPages > 1 && (
+              <div className="px-4 py-3 border-t border-gray-100 bg-gray-50/60 flex items-center justify-between text-xs text-gray-600">
+                <span>
+                  Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, totalLeads)} of {totalLeads} leads
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page <= 1}
+                    className="btn-secondary px-2.5 py-1 text-xs disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
+                  <span className="px-2 text-gray-500 tabular-nums">
+                    Page {page} of {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={page >= totalPages}
+                    className="btn-secondary px-2.5 py-1 text-xs disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </>
       )}
 
       {/* Lead Detail Slide-Over Drawer */}
-      {selectedLead && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
-          <div className="bg-white w-full max-w-md h-full shadow-2xl flex flex-col">
+      {selectedLead &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex justify-end bg-black/50 backdrop-blur-[1px]"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelectedLead(null)
+            }}
+          >
+            <div className="bg-white w-full max-w-md h-full shadow-2xl flex flex-col">
             <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-semibold text-gray-900">
@@ -545,8 +631,9 @@ export function CrmPage() {
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* Setup / Column Configuration Modal */}
       <CrmSetupModal
