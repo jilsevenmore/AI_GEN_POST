@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -29,6 +29,7 @@ export function BrandKitPage() {
   const queryClient = useQueryClient()
   const [logoFile, setLogoFile] = useState<File | null>(null)
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
+  const [logoLoadError, setLogoLoadError] = useState(false)
   const [activeTab, setActiveTab] = useState<'details' | 'logo' | 'advanced'>('details')
 
   const { data: brandResponse, isLoading, error } = useQuery({
@@ -66,6 +67,7 @@ export function BrandKitPage() {
     handleSubmit,
     setValue,
     watch,
+    reset,
     formState: { errors, isDirty },
   } = useForm<BrandKitForm>({
     resolver: zodResolver(brandKitSchema),
@@ -80,16 +82,21 @@ export function BrandKitPage() {
     },
   })
 
-  // Initialize form with brand data
-  if (brand) {
-    register('company_name', { value: brand.company_name })
-    register('tagline', { value: brand.tagline || '' })
-    register('address', { value: brand.address || '' })
-    register('primary_color', { value: brand.primary_color || '#2563EB' })
-    register('secondary_color', { value: brand.secondary_color || '#7C3AED' })
-    register('tone', { value: brand.tone || 'Professional' })
-    register('use_openai_only', { value: brand.use_openai_only })
-  }
+  // Initialize form with brand data when loaded/updated
+  useEffect(() => {
+    setLogoLoadError(false)
+    if (brand) {
+      reset({
+        company_name: brand.company_name,
+        tagline: brand.tagline || '',
+        address: brand.address || '',
+        primary_color: brand.primary_color || '#2563EB',
+        secondary_color: brand.secondary_color || '#7C3AED',
+        tone: brand.tone || 'Professional',
+        use_openai_only: brand.use_openai_only,
+      })
+    }
+  }, [brand, reset])
 
   const primaryColor = watch('primary_color') || '#2563EB'
   const secondaryColor = watch('secondary_color') || '#7C3AED'
@@ -239,36 +246,58 @@ export function BrandKitPage() {
                     <label htmlFor="primary_color" className="label font-medium">Primary Brand Color</label>
                     <div className="flex items-center gap-3">
                       <input
-                        {...register('primary_color')}
-                        id="primary_color"
+                        id="primary_color_picker"
                         type="color"
+                        aria-label="Primary Brand Color Picker"
+                        value={/^#[0-9A-Fa-f]{6}$/.test(primaryColor) ? primaryColor : '#2563EB'}
+                        onChange={(e) =>
+                          setValue('primary_color', e.target.value, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          })
+                        }
                         className="h-10 w-10 rounded-lg border border-gray-300 cursor-pointer flex-shrink-0"
                       />
                       <input
                         {...register('primary_color')}
+                        id="primary_color"
                         type="text"
                         className="input flex-1 font-mono text-sm"
                         placeholder="#2563EB"
                       />
                     </div>
+                    {errors.primary_color && (
+                      <p className="mt-1 text-xs text-red-600">{errors.primary_color.message}</p>
+                    )}
                   </div>
 
                   <div>
                     <label htmlFor="secondary_color" className="label font-medium">Secondary Accent Color</label>
                     <div className="flex items-center gap-3">
                       <input
-                        {...register('secondary_color')}
-                        id="secondary_color"
+                        id="secondary_color_picker"
                         type="color"
+                        aria-label="Secondary Accent Color Picker"
+                        value={/^#[0-9A-Fa-f]{6}$/.test(secondaryColor) ? secondaryColor : '#7C3AED'}
+                        onChange={(e) =>
+                          setValue('secondary_color', e.target.value, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          })
+                        }
                         className="h-10 w-10 rounded-lg border border-gray-300 cursor-pointer flex-shrink-0"
                       />
                       <input
                         {...register('secondary_color')}
+                        id="secondary_color"
                         type="text"
                         className="input flex-1 font-mono text-sm"
                         placeholder="#7C3AED"
                       />
                     </div>
+                    {errors.secondary_color && (
+                      <p className="mt-1 text-xs text-red-600">{errors.secondary_color.message}</p>
+                    )}
                   </div>
                 </div>
 
@@ -322,8 +351,13 @@ export function BrandKitPage() {
                       <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-xs">
                         {watchedTone}
                       </span>
-                      {brand?.logo_url && (
-                        <img src={brand.logo_url} alt="Logo" className="h-6 w-auto object-contain brightness-0 invert" />
+                      {brand?.logo_url && !logoLoadError && (
+                        <img
+                          src={brand.logo_url}
+                          alt="Logo"
+                          onError={() => setLogoLoadError(true)}
+                          className="h-6 w-auto object-contain brightness-0 invert"
+                        />
                       )}
                     </div>
                     <div>
@@ -355,22 +389,42 @@ export function BrandKitPage() {
             <div className="space-y-6">
               <div className="text-center">
                 {logoPreview || brand?.logo_url ? (
-                  <div className="relative inline-block">
-                    <img
-                      src={logoPreview || brand?.logo_url!}
-                      alt="Company logo"
-                      className="max-w-xs max-h-40 rounded-lg border border-gray-200"
-                    />
-                    {!logoPreview && brand?.logo_url && (
+                  logoLoadError && !logoPreview ? (
+                    <div className="w-72 py-6 px-4 mx-auto rounded-xl border border-amber-200 bg-amber-50/70 flex flex-col items-center justify-center gap-2 text-amber-800">
+                      <AlertCircle className="h-7 w-7 text-amber-500" />
+                      <p className="text-xs font-medium">Saved logo could not be loaded</p>
                       <button
+                        type="button"
                         onClick={handleDeleteLogo}
                         disabled={deleteLogoMutation.isPending}
-                        className="absolute top-2 right-2 p-1 rounded-full bg-red-500 text-white hover:bg-red-600"
+                        className="text-xs text-red-600 hover:text-red-700 font-medium inline-flex items-center gap-1 mt-1"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Remove broken logo
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  ) : (
+                    <div className="relative inline-flex items-center justify-center p-3 rounded-xl border border-gray-200 bg-gray-50/70 min-w-[140px] min-h-[96px]">
+                      <img
+                        src={logoPreview || brand?.logo_url!}
+                        alt="Company logo"
+                        onError={() => setLogoLoadError(true)}
+                        onLoad={() => setLogoLoadError(false)}
+                        className="max-w-xs max-h-36 object-contain rounded-md"
+                      />
+                      {!logoPreview && brand?.logo_url && (
+                        <button
+                          type="button"
+                          onClick={handleDeleteLogo}
+                          disabled={deleteLogoMutation.isPending}
+                          title="Remove logo"
+                          className="absolute -top-2 -right-2 p-1.5 rounded-full bg-red-500 text-white shadow-sm hover:bg-red-600 transition-colors"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )
                 ) : (
                   <div className="w-64 h-32 mx-auto rounded-lg border-2 border-dashed border-gray-300 flex flex-col items-center justify-center text-gray-500">
                     <Image className="h-12 w-12 mb-2" />

@@ -227,11 +227,18 @@ def _calculate_positions(width: int, height: int, aspect_ratio: str) -> dict:
 def _load_logo(logo_url: str, max_size: Tuple[int, int]) -> Optional["Image.Image"]:
     """Load logo from URL or local path."""
     try:
+        from pathlib import Path
         from PIL import Image
         import requests
-        
-        # For local development, try to load from URL
-        if logo_url.startswith("http"):
+
+        if logo_url.startswith("/api/v1/brand/logo/"):
+            rel = logo_url.removeprefix("/api/v1/brand/logo/")
+            local_path = Path(__file__).resolve().parents[3] / "uploads" / "logos" / rel
+            if local_path.is_file():
+                img = Image.open(local_path).convert("RGBA")
+                img.thumbnail(max_size, Image.Resampling.LANCZOS)
+                return img
+        elif logo_url.startswith("http"):
             response = requests.get(logo_url, timeout=5)
             if response.status_code == 200:
                 img = Image.open(io.BytesIO(response.content)).convert("RGBA")
@@ -244,7 +251,7 @@ def _load_logo(logo_url: str, max_size: Tuple[int, int]) -> Optional["Image.Imag
             return img
     except Exception as e:
         logger.warning(f"Failed to load logo: {e}")
-    
+
     return None
 
 

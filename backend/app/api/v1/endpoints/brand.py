@@ -1,4 +1,8 @@
+import base64
+import uuid
+from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from uuid import UUID
@@ -11,8 +15,10 @@ from app.schemas.common import (
 from app.core.dependencies import get_current_company
 from app.models.brand_kit import BrandKit
 from app.services.brand_kit import composite_brand_elements, BrandKitService
+from app.services.cloudinary_service import upload_image_to_cloudinary
 
 router = APIRouter()
+LOCAL_LOGO_DIR = Path(__file__).resolve().parents[4] / "uploads" / "logos"
 
 
 @router.get("", response_model=BrandKitResponse)
@@ -103,25 +109,60 @@ async def upload_logo(
     current_company = Depends(get_current_company),
     db: AsyncSession = Depends(get_db),
 ):
-    """Upload company logo (uploads to Cloudinary, returns URL)."""
-    # TODO: Implement real Cloudinary upload (Phase 5)
+    """Upload company logo (Cloudinary if configured, otherwise local storage)."""
+    if not file.content_type or not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="Please upload an image file.")
+
+    content = await file.read()
+    if len(content) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Logo file size must be less than 5MB.")
+
     result = await db.execute(
         select(BrandKit).where(BrandKit.company_id == current_company.id)
     )
     brand_kit = result.scalar_one_or_none()
-    
+
     if not brand_kit:
         raise HTTPException(status_code=404, detail="Brand kit not found. Create one first.")
-    
-    # Mock: return a placeholder URL
-    logo_url = f"https://res.cloudinary.com/demo/image/upload/v1/logos/{current_company.id}/{file.filename}"
-    
+
+    ext = Path(file.filename or "logo.png").suffix.lower() or ".png"
+    if ext not in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}:
+        ext = ".png"
+    safe_filename = f"logo_{uuid.uuid4().hex[:8]}{ext}"
+
+    logo_url: Optional[str] = None
+    try:
+        b64 = base64.b64encode(content).decode("ascii")
+        data_url = f"data:{file.content_type};base64,{b64}"
+        logo_url = await upload_image_to_cloudinary(
+            data_url,
+            folder=f"brand_kits/{current_company.id}/logos",
+            public_id=safe_filename.rsplit(".", 1)[0],
+        )
+    except Exception:
+        # Fallback to local file storage when Cloudinary is not configured or unreachable
+        company_dir = LOCAL_LOGO_DIR / str(current_company.id)
+        company_dir.mkdir(parents=True, exist_ok=True)
+        dest = company_dir / safe_filename
+        dest.write_bytes(content)
+        logo_url = f"/api/v1/brand/logo/{current_company.id}/{safe_filename}"
+
     brand_kit.logo_url = logo_url
     brand_kit.updated_at = datetime.now(timezone.utc)
     await db.commit()
     await db.refresh(brand_kit)
-    
+
     return BrandKitResponse.model_validate(brand_kit)
+
+
+@router.get("/logo/{company_id}/{filename}")
+async def get_local_logo(company_id: UUID, filename: str):
+    """Serve a locally stored company logo."""
+    safe_name = Path(filename).name
+    file_path = LOCAL_LOGO_DIR / str(company_id) / safe_name
+    if not file_path.is_file():
+        raise HTTPException(status_code=404, detail="Logo not found")
+    return FileResponse(file_path)
 
 
 @router.delete("/logo", response_model=BrandKitResponse)
