@@ -12,11 +12,13 @@ import {
   Loader2,
   Radio,
   CheckCircle2,
+  Link2,
 } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import clsx from 'clsx'
 import { crmApi, CrmConnection, CrmLead, LeadStatus } from '../api/crm'
 import { CrmSetupModal } from '../components/CrmSetupModal'
+import { SwevenConnectModal } from '../components/SwevenConnectModal'
 import { useToast } from '../components/Toast'
 import { SEO } from '../components/SEO'
 
@@ -38,8 +40,14 @@ export function CrmPage() {
   const [selectedLead, setSelectedLead] = useState<CrmLead | null>(null)
   const [notesDraft, setNotesDraft] = useState('')
   const [setupModalOpen, setSetupModalOpen] = useState(false)
+  const [swevenModalOpen, setSwevenModalOpen] = useState(false)
   const [sseConnected, setSseConnected] = useState(false)
   const [highlightedIds, setHighlightedIds] = useState<Set<string>>(new Set())
+
+  const { data: swevenConnection } = useQuery({
+    queryKey: ['crm', 'sweven', 'connection'],
+    queryFn: () => crmApi.getSwevenConnection(),
+  })
 
   const { data: connections = [], isLoading: connLoading } = useQuery({
     queryKey: ['crm', 'connections'],
@@ -229,6 +237,16 @@ export function CrmPage() {
               </a>
             </>
           )}
+          <button
+            onClick={() => setSwevenModalOpen(true)}
+            className="btn-secondary px-3.5 py-2 text-xs flex items-center gap-1.5"
+          >
+            <Link2 className="h-3.5 w-3.5" />
+            Sweven Sync
+            {swevenConnection?.is_active && (
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            )}
+          </button>
           <button
             onClick={() => setSetupModalOpen(true)}
             className="btn-primary px-3.5 py-2 text-xs flex items-center gap-1.5"
@@ -543,6 +561,11 @@ export function CrmPage() {
           queryClient.invalidateQueries({ queryKey: ['crm', 'connections'] })
           queryClient.invalidateQueries({ queryKey: ['crm', 'leads'] })
         }}
+      />
+
+      <SwevenConnectModal
+        open={swevenModalOpen}
+        onClose={() => setSwevenModalOpen(false)}
       />
     </div>
   )

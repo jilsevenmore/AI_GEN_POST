@@ -112,3 +112,45 @@ class CrmLeadListResponse(BaseModel):
     page: int
     page_size: int
     summary: CrmLeadSummary
+
+
+class SwevenConnectRequest(BaseModel):
+    sweven_base_url: str = Field(..., min_length=4, max_length=500)
+    email: str = Field(..., min_length=3, max_length=255)
+    password: str = Field(..., min_length=1, max_length=255)
+    tenant_slug: Optional[str] = Field(default=None, max_length=255)
+
+
+class SwevenConnectionResponse(BaseModel):
+    id: UUID
+    company_id: UUID
+    sweven_base_url: str
+    sweven_client_id: str
+    sweven_tenant_slug: str
+    sweven_tenant_name: Optional[str] = None
+    sweven_integration_id: str
+    webhook_url: str
+    connected_by_email: Optional[str] = None
+    is_active: bool
+    last_synced_at: Optional[datetime] = None
+    last_error: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class SwevenDeliveryResponse(BaseModel):
+    id: UUID
+    lead_id: Optional[UUID] = None
+    event_type: str
+    status: str
+    attempt_count: int
+    http_status: Optional[int] = None
+    last_error: Optional[str] = None
+    next_retry_at: Optional[datetime] = None
+    delivered_at: Optional[datetime] = None
+    created_at: datetime
+
+
+class SwevenSyncActionResponse(BaseModel):
+    delivered: bool
+    delivery: SwevenDeliveryResponse

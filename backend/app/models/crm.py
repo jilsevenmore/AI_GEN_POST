@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, JSON, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.session import Base
@@ -103,3 +103,81 @@ class CrmLead(Base):
 
 
 Index("ix_crm_leads_company_created", CrmLead.company_id, CrmLead.created_at)
+
+
+class SwevenConnection(Base):
+    """Per-tenant connection from Ai_gen_post CMS to a Sweven tenant."""
+
+    __tablename__ = "sweven_connections"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
+    )
+    sweven_base_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    sweven_client_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    sweven_tenant_slug: Mapped[str] = mapped_column(String(255), nullable=False)
+    sweven_tenant_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    sweven_integration_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    webhook_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    webhook_secret_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
+    connected_by_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    last_synced_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    deliveries: Mapped[list["SwevenWebhookDelivery"]] = relationship(
+        back_populates="connection", cascade="all, delete-orphan"
+    )
+
+
+class SwevenWebhookDelivery(Base):
+    """Outbound webhook delivery & retry log for Sweven sync."""
+
+    __tablename__ = "sweven_webhook_deliveries"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("sweven_connections.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    lead_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("crm_leads.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False, default="lead.upserted")
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="pending", index=True)
+    attempt_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    http_status: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    last_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    next_retry_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    delivered_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    connection: Mapped["SwevenConnection"] = relationship(back_populates="deliveries")
+
+
+Index("ix_sweven_deliveries_company_created", SwevenWebhookDelivery.company_id, SwevenWebhookDelivery.created_at)

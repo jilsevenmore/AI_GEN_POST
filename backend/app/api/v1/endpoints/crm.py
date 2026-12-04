@@ -18,7 +18,7 @@ from app.core.dependencies import get_current_company
 from app.core.security import decode_token
 from app.db.session import get_db
 from app.models.company import Company
-from app.models.crm import CrmConnection, CrmLead
+from app.models.crm import CrmConnection, CrmLead, SwevenConnection, SwevenWebhookDelivery
 from app.schemas.crm import (
     CrmConnectionCreate,
     CrmConnectionResponse,
@@ -30,6 +30,16 @@ from app.schemas.crm import (
     DiscoverColumnsRequest,
     GoogleOAuthCallbackRequest,
     SelectedColumnConfig,
+    SwevenConnectionResponse,
+    SwevenConnectRequest,
+    SwevenDeliveryResponse,
+    SwevenSyncActionResponse,
+)
+from app.services.sweven_sync import (
+    connect_sweven_tenant,
+    deliver_sweven_webhook,
+    enqueue_and_send_lead_to_sweven,
+    retry_failed_deliveries,
 )
 from app.services.crm_service import (
     build_apps_script_snippet,
@@ -281,6 +291,7 @@ async def send_test_webhook_lead(
 
     unique_row = f"test:{int(datetime.now(timezone.utc).timestamp() * 1000)}"
     lead, _ = await upsert_crm_lead(db, conn, sample, external_row_id=unique_row)
+    await enqueue_and_send_lead_to_sweven(db, lead, connection_name=conn.name)
     return CrmLeadResponse.model_validate(lead)
 
 
@@ -390,11 +401,12 @@ async def sync_google_sheet_rows(
     updated_count = 0
     for row_num, row_dict in rows:
         ext_id = f"{conn.spreadsheet_id}:{conn.sheet_name}:{row_num}"
-        _, created = await upsert_crm_lead(db, conn, row_dict, external_row_id=ext_id)
+        lead, created = await upsert_crm_lead(db, conn, row_dict, external_row_id=ext_id)
         if created:
             created_count += 1
         else:
             updated_count += 1
+        await enqueue_and_send_lead_to_sweven(db, lead, connection_name=conn.name)
 
     return {
         "synced_rows": len(rows),
@@ -456,6 +468,7 @@ async def ingest_crm_webhook(
         await db.commit()
 
     lead, created = await upsert_crm_lead(db, conn, raw_values, external_row_id=external_row_id)
+    await enqueue_and_send_lead_to_sweven(db, lead, connection_name=conn.name)
     return {"status": "accepted", "created": created, "lead_id": str(lead.id)}
 
 
@@ -687,3 +700,131 @@ async def stream_crm_leads(
             "X-Accel-Buffering": "no",
         },
     )
+
+
+# ==================== Sweven Tenant-Wise Connection ====================
+
+@router.get("/sweven/connection", response_model=Optional[SwevenConnectionResponse])
+async def get_sweven_connection(
+    current_company: Company = Depends(get_current_company),
+    db: AsyncSession = Depends(get_db),
+):
+    """Get the current tenant's Sweven integration status (if connected)."""
+    result = await db.execute(
+        select(SwevenConnection).where(SwevenConnection.company_id == current_company.id)
+    )
+    conn = result.scalar_one_or_none()
+    if not conn:
+        return None
+    return SwevenConnectionResponse.model_validate(conn, from_attributes=True)
+
+
+@router.post("/sweven/connect", response_model=SwevenConnectionResponse)
+async def connect_to_sweven(
+    payload: SwevenConnectRequest,
+    current_company: Company = Depends(get_current_company),
+    db: AsyncSession = Depends(get_db),
+):
+    """Authenticate with Sweven (email/pass + optional tenant slug) and link tenant."""
+    try:
+        conn = await connect_sweven_tenant(
+            db=db,
+            company=current_company,
+            sweven_base_url=payload.sweven_base_url,
+            email=payload.email,
+            password=payload.password,
+            tenant_slug=payload.tenant_slug,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return SwevenConnectionResponse.model_validate(conn, from_attributes=True)
+
+
+@router.post("/sweven/disconnect")
+async def disconnect_from_sweven(
+    current_company: Company = Depends(get_current_company),
+    db: AsyncSession = Depends(get_db),
+):
+    """Pause/disconnect the tenant's Sweven sync connection."""
+    result = await db.execute(
+        select(SwevenConnection).where(SwevenConnection.company_id == current_company.id)
+    )
+    conn = result.scalar_one_or_none()
+    if not conn:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sweven connection not found")
+    conn.is_active = False
+    await db.commit()
+    return {"disconnected": True}
+
+
+@router.post("/sweven/test", response_model=SwevenSyncActionResponse)
+async def test_sweven_webhook(
+    current_company: Company = Depends(get_current_company),
+    db: AsyncSession = Depends(get_db),
+):
+    """Send a signed test lead event to the connected Sweven tenant."""
+    result = await db.execute(
+        select(SwevenConnection).where(
+            SwevenConnection.company_id == current_company.id,
+            SwevenConnection.is_active.is_(True),
+        )
+    )
+    conn = result.scalar_one_or_none()
+    if not conn:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No active Sweven connection")
+
+    now = datetime.now(timezone.utc)
+    delivery = SwevenWebhookDelivery(
+        company_id=current_company.id,
+        connection_id=conn.id,
+        lead_id=None,
+        event_type="lead.test",
+        payload={
+            "lead_id": f"cms-test-{int(now.timestamp() * 1000)}",
+            "company_id": str(current_company.id),
+            "display_name": "Sweven Test Lead",
+            "company": "Acme Corp",
+            "email": "sweven-test@example.com",
+            "phone": "+919999999999",
+            "title": "Marketing Lead",
+            "industry": "SaaS",
+            "created_at": now.isoformat(),
+        },
+        status="pending",
+    )
+    db.add(delivery)
+    await db.commit()
+    await db.refresh(delivery)
+
+    ok = await deliver_sweven_webhook(db, conn, delivery)
+    return SwevenSyncActionResponse(
+        delivered=ok,
+        delivery=SwevenDeliveryResponse.model_validate(delivery, from_attributes=True),
+    )
+
+
+@router.get("/sweven/deliveries", response_model=List[SwevenDeliveryResponse])
+async def list_sweven_deliveries(
+    limit: int = Query(default=20, ge=1, le=100),
+    current_company: Company = Depends(get_current_company),
+    db: AsyncSession = Depends(get_db),
+):
+    """List recent outbound Sweven webhook deliveries for the current tenant."""
+    result = await db.execute(
+        select(SwevenWebhookDelivery)
+        .where(SwevenWebhookDelivery.company_id == current_company.id)
+        .order_by(SwevenWebhookDelivery.created_at.desc())
+        .limit(limit)
+    )
+    rows = result.scalars().all()
+    return [SwevenDeliveryResponse.model_validate(r, from_attributes=True) for r in rows]
+
+
+@router.post("/sweven/deliveries/retry", response_model=List[SwevenDeliveryResponse])
+async def retry_sweven_deliveries(
+    current_company: Company = Depends(get_current_company),
+    db: AsyncSession = Depends(get_db),
+):
+    """Retry pending/failed Sweven webhook deliveries for the current tenant."""
+    rows = await retry_failed_deliveries(db, current_company.id)
+    return [SwevenDeliveryResponse.model_validate(r, from_attributes=True) for r in rows]

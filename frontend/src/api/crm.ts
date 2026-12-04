@@ -199,4 +199,68 @@ export const crmApi = {
     if (!token) return null
     return `/api/v1/crm/leads/stream?token=${encodeURIComponent(token)}`
   },
+
+  getSwevenConnection: async (): Promise<SwevenConnection | null> => {
+    const { data } = await api.get<SwevenConnection | null>('/crm/sweven/connection')
+    return data
+  },
+
+  connectSweven: async (payload: {
+    sweven_base_url: string
+    email: string
+    password: string
+    tenant_slug?: string
+  }): Promise<SwevenConnection> => {
+    const { data } = await api.post<SwevenConnection>('/crm/sweven/connect', payload)
+    return data
+  },
+
+  disconnectSweven: async (): Promise<void> => {
+    await api.post('/crm/sweven/disconnect')
+  },
+
+  testSwevenWebhook: async (): Promise<{ delivered: boolean; delivery: SwevenDelivery }> => {
+    const { data } = await api.post<{ delivered: boolean; delivery: SwevenDelivery }>('/crm/sweven/test')
+    return data
+  },
+
+  listSwevenDeliveries: async (limit = 10): Promise<SwevenDelivery[]> => {
+    const { data } = await api.get<SwevenDelivery[]>('/crm/sweven/deliveries', { params: { limit } })
+    return data
+  },
+
+  retrySwevenDeliveries: async (): Promise<SwevenDelivery[]> => {
+    const { data } = await api.post<SwevenDelivery[]>('/crm/sweven/deliveries/retry')
+    return data
+  },
+}
+
+export interface SwevenConnection {
+  id: string
+  company_id: string
+  sweven_base_url: string
+  sweven_client_id: string
+  sweven_tenant_slug: string
+  sweven_tenant_name?: string | null
+  sweven_integration_id: string
+  webhook_url: string
+  connected_by_email?: string | null
+  is_active: boolean
+  last_synced_at?: string | null
+  last_error?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface SwevenDelivery {
+  id: string
+  lead_id?: string | null
+  event_type: string
+  status: 'pending' | 'delivered' | 'failed'
+  attempt_count: number
+  http_status?: number | null
+  last_error?: string | null
+  next_retry_at?: string | null
+  delivered_at?: string | null
+  created_at: string
 }
