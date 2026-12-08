@@ -10,6 +10,8 @@ import type {
   LibraryImageResponse, LibrarySearchResponse, LibrarySearchRequest, SaveToLibraryRequest, ImageTag,
   BrandKitResponse, BrandKitCreate, BrandKitUpdate,
   QuotaResponse,
+  SEOKeywordResponse, SEOKeywordCreate, SEOKeywordUpdate,
+  SEOKeywordGenerateRequest, SEOKeywordGenerateResponse, SEOContentListItem,
 } from './types'
 
 // Auth
@@ -81,6 +83,17 @@ export const libraryApi = {
   get: (imageId: string) => api.get<LibraryImageResponse>(`/library/${imageId}`),
   save: (data: SaveToLibraryRequest) => 
     api.post<LibraryImageResponse>('/library', data),
+  upload: (file: File, options?: { prompt?: string; tags?: string; aspectRatio?: string; isGlobal?: boolean }) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    if (options?.prompt) formData.append('prompt', options.prompt)
+    if (options?.tags) formData.append('tags', options.tags)
+    if (options?.aspectRatio) formData.append('aspect_ratio', options.aspectRatio)
+    if (options?.isGlobal !== undefined) formData.append('is_global', String(options.isGlobal))
+    return api.post<LibraryImageResponse>('/library/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
   updateTags: (imageId: string, tags: string[]) => 
     api.patch<LibraryImageResponse>(`/library/${imageId}/tags`, { tags }),
   delete: (imageId: string) => api.delete(`/library/${imageId}`),
@@ -140,5 +153,23 @@ export const betaApi = {
   // Metrics
   getMetrics: (days?: number) => api.get('/beta/metrics', { params: { days } }),
   getDashboard: () => api.get('/beta/dashboard'),
+}
+
+// SEO
+export const seoApi = {
+  listContent: (params?: { page?: number; page_size?: number }) =>
+    api.get<SEOContentListItem[]>('/seo', { params }),
+  generateKeywords: (data: SEOKeywordGenerateRequest) =>
+    api.post<SEOKeywordGenerateResponse>('/seo/generate', data),
+  generateKeywordsFromText: (data: SEOKeywordGenerateRequest) =>
+    api.post<SEOKeywordGenerateResponse>('/seo/generate-text', data),
+  getContentKeywords: (contentId: string) =>
+    api.get<SEOKeywordResponse[]>(`/seo/${contentId}/keywords`),
+  addKeyword: (data: SEOKeywordCreate) =>
+    api.post<SEOKeywordResponse>('/seo/keywords', data),
+  updateKeyword: (keywordId: string, data: SEOKeywordUpdate) =>
+    api.patch<SEOKeywordResponse>(`/seo/keywords/${keywordId}`, data),
+  deleteKeyword: (keywordId: string) =>
+    api.delete(`/seo/keywords/${keywordId}`),
 }
 

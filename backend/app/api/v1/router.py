@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import auth, jobs, logs, review, publish, library, brand, health, legal, beta, crm
+from app.api.v1.endpoints import auth, jobs, logs, review, publish, library, brand, health, legal, beta, crm, seo
 
 api_router = APIRouter()
 
@@ -35,3 +35,6 @@ api_router.include_router(beta.router, prefix="/beta", tags=["Beta"])
 
 # CRM (Google Sheets / Form Leads)
 api_router.include_router(crm.router, prefix="/crm", tags=["CRM"])
+
+# SEO Keywords
+api_router.include_router(seo.router, prefix="/seo", tags=["SEO"])

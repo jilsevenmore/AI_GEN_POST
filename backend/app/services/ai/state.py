@@ -107,8 +107,8 @@ class GenerationState(BaseModel):
     
     """Complete state for the LangGraph flow."""
     # Input
-    job_input: JobInput
-    brand_kit: BrandKitData
+    job_input: JobInput = Field(default_factory=lambda: JobInput(job_id=uuid4(), company_id=uuid4(), type="post", title="", topic=""))
+    brand_kit: BrandKitData = Field(default_factory=lambda: BrandKitData(company_name="Unknown"))
     
     # Progress tracking
     current_step: str = "starting"
@@ -130,11 +130,11 @@ class GenerationState(BaseModel):
     # Step 4: Safety check
     safety_check_passed: bool = True
     safety_flags: List[str] = Field(default_factory=list)
-
+    
     @property
     def safety_passed(self) -> bool:
         return self.safety_check_passed
-
+    
     @safety_passed.setter
     def safety_passed(self, value: bool) -> None:
         self.safety_check_passed = value

@@ -189,14 +189,19 @@ class ModelRouter:
         if require_json and config.supports_json:
             model_kwargs["response_format"] = {"type": "json_object"}
 
-        return ChatOpenAI(
-            model=config.name,
-            api_key=config.api_key,
-            base_url=config.base_url,
-            temperature=config.temperature,
-            max_tokens=config.max_tokens,
-            model_kwargs=model_kwargs,
-        )
+        kwargs: Dict[str, Any] = {
+            "model": config.name,
+            "api_key": config.api_key,
+            "base_url": config.base_url,
+            "temperature": config.temperature,
+            "model_kwargs": model_kwargs,
+        }
+        if config.provider == ModelProvider.OPENAI:
+            model_kwargs["max_completion_tokens"] = config.max_tokens
+        else:
+            kwargs["max_tokens"] = config.max_tokens
+
+        return ChatOpenAI(**kwargs)
     
     async def ainvoke(
         self,

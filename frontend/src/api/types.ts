@@ -423,3 +423,50 @@ export interface BetaDashboardResponse {
 }
 
 
+// SEO Types
+export interface SEOKeywordBase {
+  keyword: string
+  source?: string
+  platform?: string
+  search_volume?: number | null
+  difficulty?: number | null
+}
+
+export interface SEOKeywordCreate extends SEOKeywordBase {
+  content_id: UUID
+}
+
+export interface SEOKeywordUpdate extends Partial<SEOKeywordBase> {}
+
+export interface SEOKeywordResponse extends SEOKeywordBase, IDMixin, TimestampMixin {
+  content_id: UUID
+  company_id: UUID
+}
+
+export interface SEOKeywordGenerateRequest {
+  content_id: UUID
+  prompt?: string
+  source_context?: string
+  platforms: string[]
+  regenerate?: boolean
+}
+
+export interface SEOKeywordGenerateResponse {
+  content_id: UUID
+  keywords: SEOKeywordResponse[]
+  hashtags: string[]
+}
+
+export interface SEOContentListItem {
+  id: UUID
+  job_id: UUID
+  title: string
+  type: string
+  platforms: string[]
+  status: string
+  created_at: string
+  hashtags: string[]
+  keyword_count: number
+}
+
+

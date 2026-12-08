@@ -155,7 +155,7 @@
   }
 
   .animate-fade-in-up {
-    animation: fadeInUp 0.22s ease-out both;
+    animation: fadeInUp 0.22s ease-out;
   }
 
   /* Gradient text */

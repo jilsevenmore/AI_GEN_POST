@@ -17,6 +17,8 @@ import { OnboardingPage } from './pages/OnboardingPage'
 import { BetaDashboardPage } from './pages/BetaDashboardPage'
 import { BufferCallbackPage } from './pages/BufferCallbackPage'
 import { GoogleCallbackPage } from './pages/GoogleCallbackPage'
+import { SeoPage } from './pages/SeoPage'
+import { SeoContentDetailPage } from './pages/SeoContentDetailPage'
 import { useAuth } from './hooks/useAuth'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -101,6 +103,8 @@ export default function App() {
           <Route path="publish/:contentId" element={<PublishPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="legal/:page" element={<LegalPage />} />
+          <Route path="seo" element={<SeoPage />} />
+          <Route path="seo/:contentId" element={<SeoContentDetailPage />} />
           <Route path="beta/onboarding/:userId" element={<OnboardingPage />} />
           <Route path="beta/dashboard" element={<BetaDashboardPage />} />
         </Route>
