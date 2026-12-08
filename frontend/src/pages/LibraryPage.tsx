@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Search, Filter, Tag, Plus, Image, Download, Trash2, Globe, Building2 } from 'lucide-react'
+import { Search, Filter, Tag, Plus, Image, Download, Trash2, Globe, Building2, Upload, X, MoreHorizontal } from 'lucide-react'
 import { libraryApi } from '../api/services'
 import type { LibraryImageResponse, LibrarySearchRequest, ImageAspectRatio } from '../api/types'
+import { useToast } from '../components/Toast'
 import clsx from 'clsx'
 
 const ASPECT_RATIOS: { value: ImageAspectRatio; label: string }[] = [
@@ -14,12 +15,89 @@ const ASPECT_RATIOS: { value: ImageAspectRatio; label: string }[] = [
 
 export function LibraryPage() {
   const queryClient = useQueryClient()
+  const { toast } = useToast()
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [selectedAspectRatio, setSelectedAspectRatio] = useState<ImageAspectRatio | ''>('')
   const [showGlobalOnly, setShowGlobalOnly] = useState(false)
   const [page, setPage] = useState(1)
   const [selectedImages, setSelectedImages] = useState<string[]>([])
+
+  // Upload modal state
+  const [uploadModalOpen, setUploadModalOpen] = useState(false)
+  const [uploadFile, setUploadFile] = useState<File | null>(null)
+  const [uploadPreviewUrl, setUploadPreviewUrl] = useState<string | null>(null)
+  const [uploadPrompt, setUploadPrompt] = useState('')
+  const [uploadTags, setUploadTags] = useState('')
+  const [uploadAspectRatio, setUploadAspectRatio] = useState<ImageAspectRatio | ''>('')
+  const [uploadIsGlobal, setUploadIsGlobal] = useState(false)
+
+  // Bulk edit-tags modal state (applies to selectedImages)
+  const [editTagsModalOpen, setEditTagsModalOpen] = useState(false)
+  const [editTagsInput, setEditTagsInput] = useState('')
+
+  // Per-image action state
+  const [imageToDelete, setImageToDelete] = useState<string | null>(null)
+  const [menuImageId, setMenuImageId] = useState<string | null>(null)
+  const [savingTags, setSavingTags] = useState(false)
+
+  const resetUploadModal = () => {
+    if (uploadPreviewUrl) {
+      URL.revokeObjectURL(uploadPreviewUrl)
+    }
+    setUploadFile(null)
+    setUploadPreviewUrl(null)
+    setUploadPrompt('')
+    setUploadTags('')
+    setUploadAspectRatio('')
+    setUploadIsGlobal(false)
+    setUploadModalOpen(false)
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
+  }
+
+  const handleFileSelect = (file: File | undefined) => {
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      toast({ message: 'Please select a valid image file.', type: 'error' })
+      return
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ message: 'Image must be smaller than 10MB.', type: 'error' })
+      return
+    }
+    if (uploadPreviewUrl) {
+      URL.revokeObjectURL(uploadPreviewUrl)
+    }
+    setUploadFile(file)
+    setUploadPreviewUrl(URL.createObjectURL(file))
+    if (!uploadPrompt) {
+      setUploadPrompt(file.name.replace(/\.[^/.]+$/, ''))
+    }
+  }
+
+  const uploadMutation = useMutation({
+    mutationFn: () => {
+      if (!uploadFile) throw new Error('No file selected')
+      return libraryApi.upload(uploadFile, {
+        prompt: uploadPrompt.trim() || undefined,
+        tags: uploadTags.trim() || undefined,
+        aspectRatio: uploadAspectRatio || undefined,
+        isGlobal: uploadIsGlobal,
+      })
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['library'] })
+      toast({ message: 'Image uploaded to library', type: 'success' })
+      resetUploadModal()
+    },
+    onError: (err: any) => {
+      const detail = err?.response?.data?.detail
+      toast({ message: detail || 'Failed to upload image', type: 'error' })
+    },
+  })
 
   const { data: searchResponse, isLoading, error } = useQuery({
     queryKey: ['library', searchQuery, selectedTags, selectedAspectRatio, showGlobalOnly, page],
@@ -59,6 +137,93 @@ export function LibraryPage() {
     }
   }
 
+  // ---------- Bulk actions ----------
+
+  const openBulkEditTags = () => {
+    setEditTagsInput('')
+    setEditTagsModalOpen(true)
+  }
+
+  const handleSaveBulkTags = async () => {
+    const tags = editTagsInput.split(',').map((t) => t.trim()).filter(Boolean)
+    setSavingTags(true)
+    try {
+      await Promise.all(selectedImages.map((id) => libraryApi.updateTags(id, tags)))
+      queryClient.invalidateQueries({ queryKey: ['library'] })
+      toast({
+        message: `Updated tags for ${selectedImages.length} image(s)`,
+        type: 'success',
+      })
+      setEditTagsModalOpen(false)
+      setEditTagsInput('')
+    } catch (err: any) {
+      toast({
+        message: err?.response?.data?.detail || 'Failed to update tags',
+        type: 'error',
+      })
+    } finally {
+      setSavingTags(false)
+    }
+  }
+
+  const handleBulkDownload = () => {
+    if (selectedImages.length === 0) return
+    selectedImages.forEach((id) => {
+      const image = images.find((img) => img.id === id)
+      if (image?.url) {
+        window.open(image.url, '_blank')
+      }
+    })
+    toast({ message: `Downloading ${selectedImages.length} image(s)`, type: 'success' })
+  }
+
+  const handleBulkDelete = async () => {
+    if (!window.confirm(`Delete ${selectedImages.length} selected image(s)?`)) return
+    try {
+      await Promise.all(selectedImages.map((id) => libraryApi.delete(id)))
+      queryClient.invalidateQueries({ queryKey: ['library'] })
+      setSelectedImages([])
+      toast({
+        message: `Deleted ${selectedImages.length} image(s)`,
+        type: 'success',
+      })
+    } catch (err: any) {
+      toast({
+        message: err?.response?.data?.detail || 'Failed to delete images',
+        type: 'error',
+      })
+    }
+  }
+
+  // ---------- Per-image actions ----------
+
+  const handleEditImageTags = (imageId: string, currentTags: string[]) => {
+    setEditTagsInput(currentTags.join(', '))
+    setSelectedImages([imageId])
+    setEditTagsModalOpen(true)
+  }
+
+  const handleDeleteImage = (imageId: string) => {
+    setImageToDelete(imageId)
+  }
+
+  const confirmDeleteImage = async () => {
+    if (!imageToDelete) return
+    try {
+      await libraryApi.delete(imageToDelete)
+      queryClient.invalidateQueries({ queryKey: ['library'] })
+      setSelectedImages((prev) => prev.filter((id) => id !== imageToDelete))
+      setImageToDelete(null)
+      toast({ message: 'Image deleted', type: 'success' })
+    } catch (err: any) {
+      setImageToDelete(null)
+      toast({
+        message: err?.response?.data?.detail || 'Failed to delete image',
+        type: 'error',
+      })
+    }
+  }
+
   return (
     <div className="w-full space-y-6 pb-12">
       {/* Header */}
@@ -67,7 +232,11 @@ export function LibraryPage() {
           <h1 className="text-2xl font-bold text-gray-900">Image Library</h1>
           <p className="text-gray-500">Browse and manage your approved images</p>
         </div>
-        <button className="btn-primary">
+        <button
+          type="button"
+          onClick={() => setUploadModalOpen(true)}
+          className="btn-primary"
+        >
           <Plus className="h-4 w-4 mr-2" />
           Upload Image
         </button>
@@ -135,22 +304,63 @@ export function LibraryPage() {
 
       {/* Results */}
       <div className="card">
-        <div className="p-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-4">
+        <div className="p-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm text-gray-500">
               {total} image{total !== 1 ? 's' : ''} found
             </span>
             {selectedImages.length > 0 && (
-              <span className="badge badge-primary">
-                {selectedImages.length} selected
+              <span className="inline-flex items-center gap-1.5 badge badge-primary">
+                <span>{selectedImages.length} selected</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedImages([])}
+                  title="Clear selection"
+                  className="hover:text-primary-900 ml-0.5 leading-none"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {selectedImages.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="btn-primary text-xs py-1.5 px-3 whitespace-nowrap"
+                  onClick={openBulkEditTags}
+                  disabled={uploadMutation.isPending}
+                >
+                  <Tag className="h-3.5 w-3.5 mr-1.5" />
+                  Edit Tags
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary text-xs py-1.5 px-3 whitespace-nowrap"
+                  onClick={handleBulkDownload}
+                  disabled={uploadMutation.isPending}
+                >
+                  <Download className="h-3.5 w-3.5 mr-1.5" />
+                  Download
+                </button>
+                <button
+                  type="button"
+                  className="btn-danger text-xs py-1.5 px-3 whitespace-nowrap"
+                  onClick={handleBulkDelete}
+                  disabled={uploadMutation.isPending}
+                >
+                  <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+                  Delete
+                </button>
+              </div>
+            )}
+
             <select
               value={page}
               onChange={(e) => setPage(Number(e.target.value))}
-              className="input w-auto text-sm py-1"
+              className="input w-auto text-sm py-1.5"
               disabled={totalPages <= 1}
             >
               {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
@@ -186,6 +396,17 @@ export function LibraryPage() {
                   onClick={() => toggleImageSelection(image.id)}
                 >
                   <div className="aspect-square relative">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setMenuImageId(menuImageId === image.id ? null : image.id)
+                      }}
+                      className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 bg-black/60 text-white rounded-full p-1.5 transition-opacity"
+                      aria-label="More actions"
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </button>
                     <img
                       src={image.thumbnail_url || image.url}
                       alt={image.prompt}
@@ -207,6 +428,34 @@ export function LibraryPage() {
                       />
                     </div>
                   </div>
+
+                  {menuImageId === image.id && (
+                    <div className="absolute right-2 top-10 w-48 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-20">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setMenuImageId(null)
+                          handleEditImageTags(image.id, image.tags)
+                        }}
+                        className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                      >
+                        Edit tags
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setMenuImageId(null)
+                          handleDeleteImage(image.id)
+                        }}
+                        className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  )}
+
                   <div className="p-2 space-y-1">
                     <p className="text-xs font-medium text-gray-900 truncate" title={image.prompt}>
                       {image.prompt}
@@ -252,34 +501,190 @@ export function LibraryPage() {
         )}
       </div>
 
-      {/* Bulk Actions */}
-      {selectedImages.length > 0 && (
-        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-auto z-50 animate-slide-up">
-          <div className="card p-4 shadow-lg max-w-md mx-auto sm:mx-0">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-medium text-gray-900">
-                {selectedImages.length} image{selectedImages.length !== 1 ? 's' : ''} selected
-              </h3>
+      {/* Upload Image Modal */}
+      {uploadModalOpen && (
+        <div className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-lg w-full overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+              <h2 className="text-lg font-semibold text-gray-900">Upload Image</h2>
               <button
-                onClick={() => setSelectedImages([])}
+                type="button"
+                onClick={resetUploadModal}
                 className="text-gray-400 hover:text-gray-600"
               >
-                ✕
+                <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="flex gap-2">
-              <button className="btn-primary flex-1">
-                <Tag className="h-4 w-4 mr-2" />
-                Edit Tags
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (uploadFile) uploadMutation.mutate()
+              }}
+              className="p-6 space-y-4"
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleFileSelect(e.target.files?.[0])}
+                className="hidden"
+              />
+
+              {uploadPreviewUrl ? (
+                <div className="relative rounded-lg overflow-hidden border border-gray-200 bg-gray-50">
+                  <img
+                    src={uploadPreviewUrl}
+                    alt="Upload preview"
+                    className="w-full max-h-56 object-contain mx-auto"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="absolute bottom-2 right-2 btn-secondary text-xs py-1 px-2.5"
+                  >
+                    Change file
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-primary-400 hover:bg-primary-50/30 transition-colors"
+                >
+                  <Upload className="h-10 w-10 text-gray-400 mx-auto mb-2" />
+                  <p className="text-sm font-medium text-gray-700">Click to select an image</p>
+                  <p className="text-xs text-gray-500 mt-1">PNG, JPG, WebP, GIF, or SVG up to 10MB</p>
+                </button>
+              )}
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Description / Prompt
+                </label>
+                <input
+                  type="text"
+                  value={uploadPrompt}
+                  onChange={(e) => setUploadPrompt(e.target.value)}
+                  placeholder="Describe this image for search..."
+                  className="input"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Tags (comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    value={uploadTags}
+                    onChange={(e) => setUploadTags(e.target.value)}
+                    placeholder="e.g. product, hero, banner"
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Aspect Ratio
+                  </label>
+                  <select
+                    value={uploadAspectRatio}
+                    onChange={(e) => setUploadAspectRatio(e.target.value as ImageAspectRatio | '')}
+                    className="input"
+                  >
+                    <option value="">Auto-detect</option>
+                    {ASPECT_RATIOS.map((ar) => (
+                      <option key={ar.value} value={ar.value}>{ar.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={uploadIsGlobal}
+                  onChange={(e) => setUploadIsGlobal(e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                />
+                <span className="text-sm text-gray-700">Make available globally</span>
+              </label>
+
+              <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={resetUploadModal}
+                  className="btn-secondary"
+                  disabled={uploadMutation.isPending}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  disabled={!uploadFile || uploadMutation.isPending}
+                >
+                  {uploadMutation.isPending ? 'Uploading...' : 'Upload Image'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Tags Modal */}
+      {editTagsModalOpen && (
+        <div className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-md w-full overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+              <h2 className="text-lg font-semibold text-gray-900">Edit Tags</h2>
+              <button
+                type="button"
+                onClick={() => setEditTagsModalOpen(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="h-5 w-5" />
               </button>
-              <button className="btn-secondary flex-1">
-                <Download className="h-4 w-4 mr-2" />
-                Download
-              </button>
-              <button className="btn-danger flex-1">
-                <Trash2 className="h-4 w-4 mr-2" />
-                Delete
-              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <p className="text-sm text-gray-600">
+                Tags will be applied to {selectedImages.length} image{selectedImages.length !== 1 ? 's' : ''}.
+              </p>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Tags (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  value={editTagsInput}
+                  onChange={(e) => setEditTagsInput(e.target.value)}
+                  placeholder="e.g. product, hero, banner"
+                  className="input"
+                  autoFocus
+                />
+              </div>
+              <p className="text-xs text-gray-500">
+                Leave empty to clear all tags.
+              </p>
+              <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setEditTagsModalOpen(false)}
+                  className="btn-secondary"
+                  disabled={savingTags}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveBulkTags}
+                  className="btn-primary"
+                  disabled={savingTags}
+                >
+                  {savingTags ? 'Updating...' : 'Save Tags'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

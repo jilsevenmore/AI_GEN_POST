@@ -380,8 +380,8 @@ class ImageTag(BaseModel):
 
 
 class LibraryImageResponse(IDMixin, TimestampMixin):
-    url: HttpUrl
-    thumbnail_url: Optional[HttpUrl] = None
+    url: str
+    thumbnail_url: Optional[str] = None
     prompt: str
     tags: List[str]
     aspect_ratio: ImageAspectRatio

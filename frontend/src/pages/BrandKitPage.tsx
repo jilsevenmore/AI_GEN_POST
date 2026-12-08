@@ -352,12 +352,14 @@ export function BrandKitPage() {
                         {watchedTone}
                       </span>
                       {brand?.logo_url && !logoLoadError && (
-                        <img
-                          src={brand.logo_url}
-                          alt="Logo"
-                          onError={() => setLogoLoadError(true)}
-                          className="h-6 w-auto object-contain brightness-0 invert"
-                        />
+                        <div className="bg-white/95 rounded-md p-1 shadow-xs">
+                          <img
+                            src={brand.logo_url}
+                            alt="Logo"
+                            onError={() => setLogoLoadError(true)}
+                            className="h-6 w-auto max-w-[96px] object-contain"
+                          />
+                        </div>
                       )}
                     </div>
                     <div>

@@ -233,7 +233,7 @@ def _load_logo(logo_url: str, max_size: Tuple[int, int]) -> Optional["Image.Imag
 
         if logo_url.startswith("/api/v1/brand/logo/"):
             rel = logo_url.removeprefix("/api/v1/brand/logo/")
-            local_path = Path(__file__).resolve().parents[3] / "uploads" / "logos" / rel
+            local_path = Path(__file__).resolve().parents[2] / "uploads" / "logos" / rel
             if local_path.is_file():
                 img = Image.open(local_path).convert("RGBA")
                 img.thumbnail(max_size, Image.Resampling.LANCZOS)

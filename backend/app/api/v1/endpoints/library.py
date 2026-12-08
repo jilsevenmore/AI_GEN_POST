@@ -1,4 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+import base64
+import io
+from pathlib import Path
+from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File, Form
+from fastapi.responses import FileResponse
+from PIL import Image as PILImage
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import selectinload
@@ -13,8 +18,25 @@ from app.schemas.common import (
 from app.core.dependencies import get_current_company
 from app.models.image import Image
 from app.models.content import Content
+from app.services.cloudinary_service import upload_image_to_cloudinary
 
 router = APIRouter()
+LOCAL_LIBRARY_DIR = Path(__file__).resolve().parents[4] / "uploads" / "library"
+
+_ASPECT_RATIO_VALUES = {
+    ImageAspectRatio._1_1.value: 1.0,
+    ImageAspectRatio._4_5.value: 0.8,
+    ImageAspectRatio._1_91_1.value: 1.91,
+    ImageAspectRatio._9_16.value: 9.0 / 16.0,
+}
+
+
+def _closest_aspect_ratio(width: int, height: int) -> str:
+    """Map pixel dimensions to the nearest supported ImageAspectRatio value."""
+    if width <= 0 or height <= 0:
+        return ImageAspectRatio._1_1.value
+    ratio = width / height
+    return min(_ASPECT_RATIO_VALUES, key=lambda k: abs(_ASPECT_RATIO_VALUES[k] - ratio))
 
 
 @router.get("/search", response_model=LibrarySearchResponse)
@@ -85,6 +107,95 @@ async def search_library(
         page_size=page_size,
         suggested_tags=suggested,
     )
+
+
+@router.post("/upload", response_model=LibraryImageResponse, status_code=status.HTTP_201_CREATED)
+async def upload_library_image(
+    file: UploadFile = File(...),
+    prompt: str = Form(default=""),
+    tags: str = Form(default=""),
+    aspect_ratio: Optional[str] = Form(default=None),
+    is_global: bool = Form(default=False),
+    current_company = Depends(get_current_company),
+    db: AsyncSession = Depends(get_db),
+):
+    """Upload an image file directly to the image library."""
+    if not file.content_type or not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="Please upload an image file.")
+
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image file size must be less than 10MB.")
+
+    width, height = 1024, 1024
+    try:
+        with PILImage.open(io.BytesIO(content)) as img:
+            width, height = img.size
+    except Exception:
+        pass
+
+    valid_ratios = {r.value for r in ImageAspectRatio}
+    resolved_ratio = (
+        aspect_ratio
+        if aspect_ratio in valid_ratios
+        else _closest_aspect_ratio(width, height)
+    )
+
+    parsed_tags = [t.strip().lower() for t in tags.split(",") if t.strip()]
+    resolved_prompt = prompt.strip() or Path(file.filename or "Uploaded image").stem
+
+    ext = Path(file.filename or "image.png").suffix.lower() or ".png"
+    if ext not in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}:
+        ext = ".png"
+    safe_filename = f"lib_{uuid4().hex[:12]}{ext}"
+
+    image_url: Optional[str] = None
+    try:
+        b64 = base64.b64encode(content).decode("ascii")
+        data_url = f"data:{file.content_type};base64,{b64}"
+        image_url = await upload_image_to_cloudinary(
+            data_url,
+            folder=f"library/{current_company.id}",
+            public_id=safe_filename.rsplit(".", 1)[0],
+            tags=parsed_tags or None,
+        )
+    except Exception:
+        company_dir = LOCAL_LIBRARY_DIR / str(current_company.id)
+        company_dir.mkdir(parents=True, exist_ok=True)
+        dest = company_dir / safe_filename
+        dest.write_bytes(content)
+        image_url = f"/api/v1/library/files/{current_company.id}/{safe_filename}"
+
+    image = Image(
+        company_id=current_company.id,
+        content_id=None,
+        url=image_url,
+        thumbnail_url=image_url,
+        prompt=resolved_prompt,
+        tags=parsed_tags,
+        aspect_ratio=resolved_ratio,
+        width=width,
+        height=height,
+        is_global=is_global,
+        approved_at=datetime.now(timezone.utc),
+    )
+    db.add(image)
+    await db.commit()
+    await db.refresh(image)
+
+    return LibraryImageResponse.model_validate(image)
+
+
+@router.get("/files/{company_id}/{filename}")
+async def get_local_library_image(company_id: UUID, filename: str):
+    """Serve a locally stored library image."""
+    safe_name = Path(filename).name
+    file_path = LOCAL_LIBRARY_DIR / str(company_id) / safe_name
+    if not file_path.is_file():
+        raise HTTPException(status_code=404, detail="Image not found")
+    return FileResponse(file_path)
 
 
 @router.get("/{image_id}", response_model=LibraryImageResponse)

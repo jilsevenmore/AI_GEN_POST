@@ -4,10 +4,11 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, useCallback, useEffect } from 'react'
-import { ArrowLeft, Sparkles, Loader2, Image, X, Search, Check } from 'lucide-react'
-import { jobsApi, libraryApi } from '../api/services'
-import type { JobCreate, JobType, Platform, LibraryImageResponse, ImageAspectRatio } from '../api/types'
+import { ArrowLeft, Sparkles, Loader2, Image, X, Search, Check, RefreshCw } from 'lucide-react'
+import { jobsApi, libraryApi, seoApi } from '../api/services'
+import type { JobCreate, JobType, Platform, LibraryImageResponse, ImageAspectRatio, SEOKeywordGenerateRequest } from '../api/types'
 import clsx from 'clsx'
+import { useToast } from '../components/Toast'
 import { PlatformIcon } from '../components/PlatformIcon'
 
 const jobSchema = z.object({
@@ -259,6 +260,7 @@ export function JobFormPage() {
   const selectedPlatforms = watch('platforms')
   const useReferences = watch('use_references')
   const generateImage = watch('generate_image')
+  const { toast } = useToast()
   const [selectedReferenceIds, setSelectedReferenceIds] = useState<string[]>([])
   const [showReferencePicker, setShowReferencePicker] = useState(false)
   const [refSearchQuery, setRefSearchQuery] = useState('')
@@ -271,6 +273,11 @@ export function JobFormPage() {
   const [sourceFileText, setSourceFileText] = useState<string>('')
   const [sourceFileName, setSourceFileName] = useState<string>('')
   const [sourceFileUploading, setSourceFileUploading] = useState(false)
+
+  // AI Keyword Generator state
+  const [showKeywordGenerator, setShowKeywordGenerator] = useState(false)
+  const [kwGenPrompt, setKwGenPrompt] = useState('')
+  const [kwGenerating, setKwGenerating] = useState(false)
 
   // Aspect ratio selection for generated images
   const [selectedAspectRatios, setSelectedAspectRatios] = useState<ImageAspectRatio[]>([])
@@ -423,6 +430,91 @@ export function JobFormPage() {
     if (input) input.value = ''
   }
 
+  const handleGenerateAIKeywords = async () => {
+    setKwGenerating(true)
+    try {
+      const topic = watch('topic') || ''
+      const imageDescription = watch('image_description') || ''
+      const audience = watch('audience') || 'general audience'
+      const platforms = watch('platforms') || []
+
+      const textParts: string[] = []
+      if (topic) textParts.push(`Topic: ${topic}`)
+      if (imageDescription) textParts.push(`Image Description: ${imageDescription}`)
+      if (sourceFileText) textParts.push(`Source Document: ${sourceFileText.slice(0, 3000)}`)
+      if (kwGenPrompt) textParts.push(`Additional Prompt: ${kwGenPrompt}`)
+
+      const combinedText = textParts.join('\n')
+      const resolvedPlatforms = platforms.length > 0 ? platforms : ['instagram', 'facebook']
+
+      const response = await seoApi.generateKeywordsFromText({
+        content_id: '00000000-0000-0000-0000-000000000000',
+        prompt: combinedText,
+        source_context: undefined,
+        platforms: resolvedPlatforms,
+      })
+
+      const extracted = response.data.keywords.map((k: { keyword: string }) => k.keyword)
+
+      const current = (watch('keywords') as string) ? (watch('keywords') as string).split(',').map((k) => k.trim()).filter(Boolean) : []
+      const merged = [...current, ...extracted.filter((k) => !current.includes(k))]
+      setValue('keywords', merged.join(', '))
+
+      setKwGenerating(false)
+      setShowKeywordGenerator(false)
+      setKwGenPrompt('')
+      toast({
+        message: `Added ${extracted.length} AI-generated keywords`,
+        type: 'success',
+      })
+    } catch {
+      setKwGenerating(false)
+      toast({ message: 'Failed to generate keywords', type: 'error' })
+    }
+  }
+
+  // extractKeywordsFromText removed - now using backend API
+  function extractKeywordsFromText(text: string, audience: string, platforms: string[]): string[] {
+    const base: string[] = []
+    const lower = text.toLowerCase()
+
+    // Common business/software keyword patterns
+    const patterns = [
+      /crm\s+software/gi, /customer\s+relationship\s+management/gi, /lead\s+management/gi,
+      /erp\s+system/gi, /business\s+management/gi, /automation\s+tool/gi,
+      /social\s+media\s+marketing/gi, /content\s+marketing/gi, /lead\s+generation/gi,
+      /small\s+business/gi, /enterprise\s+software/gi, /saas/gi,
+    ]
+
+    for (const p of patterns) {
+      const matches = text.match(p)
+      if (matches) {
+        matches.forEach((m) => base.push(m.trim()))
+      }
+    }
+
+    // Add topic-derived keywords (capitalized phrases, 2-4 words)
+    const topicWords = text.split(/\s+/).filter((w) => w.length > 3)
+    const unique = [...new Set(topicWords.map((w) => w.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()))]
+    base.push(...unique.slice(0, 10))
+
+    // Add audience and platform modifiers
+    if (audience) base.push(`${audience} software`, `${audience} tool`)
+    platforms.forEach((p) => base.push(`${p} marketing`, `${p} strategy`))
+
+    // Deduplicate and clean
+    const seen = new Set<string>()
+    const result: string[] = []
+    for (const k of base) {
+      const clean = k.trim().replace(/[^a-zA-Z0-9\s]/g, '')
+      if (clean.length > 2 && !seen.has(clean.toLowerCase())) {
+        seen.add(clean.toLowerCase())
+        result.push(clean)
+      }
+    }
+    return result.slice(0, 15)
+  }
+
   const onSubmit = async (data: JobForm) => {
     const keywords = data.keywords
       ? data.keywords.split(',').map((k) => k.trim()).filter(Boolean)
@@ -548,6 +640,9 @@ export function JobFormPage() {
                     <span className="text-lg">+</span>
                     <span>Upload source file (.md, .txt)</span>
                   </div>
+                  <p className="mt-1 text-xs text-red-600">
+                    Max {MAX_SOURCE_BYTES / 1024 / 1024} MB. Allowed: .md, .markdown, .txt.
+                  </p>
                   <input
                     type="file"
                     accept=".md,.markdown,.txt"
@@ -646,11 +741,91 @@ export function JobFormPage() {
 
             <div>
               <label htmlFor="keywords" className="label">Keywords (comma-separated)</label>
-              <input {...register('keywords')} id="keywords" type="text" className="input"
-                placeholder="AI, content marketing, automation, productivity" onChange={handleKeywordsChange} disabled={isSubmitting} />
-              <p className="mt-1 text-sm text-gray-500">Optional: Keywords to include for SEO and relevance.</p>
+              <div className="flex gap-2">
+                <input {...register('keywords')} id="keywords" type="text" className="input flex-1"
+                  placeholder="AI, content marketing, automation, productivity" onChange={handleKeywordsChange} disabled={isSubmitting} />
+                <button
+                  type="button"
+                  onClick={() => setShowKeywordGenerator(true)}
+                  disabled={isSubmitting}
+                  className="btn-secondary px-4"
+                >
+                  <Sparkles className="h-4 w-4 mr-1" />
+                  AI Generate
+                </button>
+              </div>
+              <p className="mt-1 text-sm text-gray-500">Optional: Keywords to include for SEO and Meta Ads targeting.</p>
             </div>
           </div>
+
+          {/* AI Keyword Generator Modal */}
+          {showKeywordGenerator && (
+            <div className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+              <div className="bg-white rounded-xl shadow-xl max-w-lg w-full overflow-hidden">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+                  <h2 className="text-lg font-semibold text-gray-900">Generate SEO Keywords</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowKeywordGenerator(false)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="p-6 space-y-4">
+                  <p className="text-sm text-gray-600">
+                    Generate AI-powered SEO keywords based on your topic, prompt, and source document. These will be added to your keywords field for Meta Ads targeting.
+                  </p>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Additional Prompt (optional)
+                    </label>
+                    <textarea
+                      value={kwGenPrompt}
+                      onChange={(e) => setKwGenPrompt(e.target.value)}
+                      rows={3}
+                      placeholder="e.g., focus on small business owners, emphasize CRM automation..."
+                      className="input"
+                    />
+                  </div>
+
+                  <div className="text-xs text-gray-500">
+                    Keywords will be generated from: Topic, Image Description, Source Document, and your additional prompt.
+                  </div>
+
+                  <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
+                    <button
+                      type="button"
+                      onClick={() => setShowKeywordGenerator(false)}
+                      className="btn-secondary"
+                      disabled={kwGenerating}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleGenerateAIKeywords}
+                      disabled={kwGenerating}
+                      className="btn-primary"
+                    >
+                      {kwGenerating ? (
+                        <>
+                          <RefreshCw className="h-4 w-4 animate-spin mr-2" />
+                          Generating...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-4 w-4 mr-2" />
+                          Generate Keywords
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-4 border-t border-gray-200 pt-6">
             <div>

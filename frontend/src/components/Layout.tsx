@@ -12,7 +12,8 @@ import {
   X,
   ChevronDown,
   Info,
-  Users
+  Users,
+  BarChart3,
 } from 'lucide-react'
 import { useState } from 'react'
 import clsx from 'clsx'
@@ -25,6 +26,7 @@ const navigation = [
   { name: 'Image Library', href: '/library', icon: Image },
   { name: 'Brand Kit', href: '/brand', icon: Palette },
   { name: 'CRM', href: '/crm', icon: Users },
+  { name: 'SEO Keywords', href: '/seo', icon: BarChart3 },
   { name: 'Settings', href: '/settings', icon: Settings },
 ]
 
