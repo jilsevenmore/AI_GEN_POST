@@ -120,6 +120,9 @@ async def generate_image_node(state: GenerationState) -> GenerationState:
                 is_primary=(i == 0),
                 brand=brand,
                 platforms=target_platforms,
+                include_logo=getattr(job, "include_logo", True),
+                include_address=getattr(job, "include_address", True),
+                include_company_name=getattr(job, "include_company_name", False),
             )
             if variant:
                 variants.append(variant)
@@ -132,10 +135,12 @@ async def generate_image_node(state: GenerationState) -> GenerationState:
                     is_primary=(i == 0),
                 )
             )
-
+    
     if not variants:
         first_ratio, first_platforms = ratio_plan[0] if ratio_plan else ("1:1", [])
-        variants.append(_create_placeholder_variant(first_ratio, platforms=first_platforms, is_primary=True))
+        variants.append(_create_placeholder_variant(
+            first_ratio, platforms=first_platforms, is_primary=True
+        ))
     elif not any(v.is_primary for v in variants):
         variants[0].is_primary = True
     
@@ -146,7 +151,135 @@ async def generate_image_node(state: GenerationState) -> GenerationState:
     return state
 
 
-def _resolve_aspect_ratio_plan(
+async def _apply_brand_compositing(
+    image_url: str,
+    brand,
+    aspect_ratio: str,
+    include_logo: bool = True,
+    include_address: bool = True,
+    include_company_name: bool = False,
+) -> str:
+    """
+    Download a generated image, composite brand elements (logo / address /
+    company name) onto it via Pillow, re-upload to Cloudinary, and return the
+    public URL of the composited image.
+
+    Returns the original image_url unchanged if compositing is not possible
+    (download/composite/upload failure) so generation is not blocked.
+    """
+    # Nothing to composite
+    if not brand or not (include_logo or include_address or include_company_name):
+        return image_url
+
+    # 1. Download image bytes from the Sunburst result URL
+    try:
+        if image_url.startswith("data:"):
+            _header, _, b64data = image_url.partition(",")
+            image_bytes = base64.b64decode(b64data)
+        elif image_url.startswith("http"):
+            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+                resp = await client.get(image_url)
+                resp.raise_for_status()
+                image_bytes = resp.content
+        else:
+            # Unsupported scheme (e.g. local path) — skip compositing
+            return image_url
+    except Exception as e:
+        logger.warning(f"Failed to download image for brand compositing: {e}")
+        return image_url
+
+    # 2. Composite brand elements onto the image
+    try:
+        composited_bytes = composite_brand_elements(
+            image_bytes=image_bytes,
+            brand_kit=brand,
+            aspect_ratio=aspect_ratio,
+            include_logo=include_logo,
+            include_address=include_address,
+            include_company_name=include_company_name,
+        )
+    except Exception as e:
+        logger.warning(f"Brand compositing failed: {e}")
+        return image_url
+
+    # 3. Re-upload composited image to Cloudinary for a stable public URL
+    try:
+        b64 = base64.b64encode(composited_bytes).decode("ascii")
+        data_url = f"data:image/png;base64,{b64}"
+        new_url = await upload_image_to_cloudinary(
+            data_url,
+            folder="published",
+            public_id=f"brand_composited_{uuid.uuid4().hex[:12]}",
+            tags=["brand-kit", "composited"],
+        )
+        return new_url
+    except Exception as e:
+        logger.warning(f"Failed to upload composited image to Cloudinary: {e}")
+        return image_url
+
+
+async def _generate_single_image(
+    prompt: str,
+    aspect_ratio: str,
+    reference_images: List[dict],
+    is_primary: bool,
+    brand,
+    platforms: Optional[List[str]] = None,
+    include_logo: bool = True,
+    include_address: bool = True,
+    include_company_name: bool = False,
+) -> Optional[ImageVariant]:
+    """Generate a single image variant via Sunburst API."""
+    
+    # Parse aspect ratio to dimensions
+    width, height = _aspect_to_dimensions(aspect_ratio)
+    
+    # Build the prompt with brand context and any reference descriptions
+    full_prompt = _build_image_prompt(
+        prompt,
+        aspect_ratio,
+        brand,
+        platforms=platforms,
+        reference_images=reference_images,
+    )
+    
+    # Call Sunburst API (using OpenAI-compatible endpoint)
+    try:
+        image_url = await _call_sunburst_api(
+            prompt=full_prompt,
+            size=f"{width}x{height}",
+            reference_images=reference_images,
+        )
+    except Exception as e:
+        logger.error(f"Sunburst API call failed: {e}")
+        raise
+
+    # Composite brand elements (logo / address / company name) onto the generated image
+    if brand:
+        try:
+            image_url = await _apply_brand_compositing(
+                image_url, brand, aspect_ratio,
+                include_logo=include_logo,
+                include_address=include_address,
+                include_company_name=include_company_name,
+            )
+        except Exception as e:
+            logger.warning(f"Brand compositing skipped for variant: {e}")
+
+    return ImageVariant(
+            id=uuid.uuid4(),
+            url=image_url,
+            aspect_ratio=aspect_ratio,
+            width=width,
+            height=height,
+            is_primary=is_primary,
+            prompt_used=full_prompt,
+            reference_image_ids=[],  # Would track actual ref IDs
+            platforms=list(platforms or []),
+        )
+
+
+async def _resolve_aspect_ratio_plan(
     platforms: List[str],
     user_ratios: Optional[List[str]] = None,
     platform_aspect_ratios: Optional[Dict[str, str]] = None,
@@ -228,164 +361,6 @@ def _prepare_references(references: List[ReferenceImage]) -> List[dict]:
                 "description": ref.prompt,
             })
     return prepared[:3]  # Sunburst works best with 1-3 refs
-
-
-async def _apply_brand_compositing(
-    image_url: str,
-    brand,
-    aspect_ratio: str,
-) -> str:
-    """
-    Download a generated image, composite brand elements (logo / address /
-    company name) onto it via Pillow, re-upload to Cloudinary, and return the
-    public URL of the composited image.
-
-    Returns the original image_url unchanged if compositing is not possible
-    (download/composite/upload failure) so generation is not blocked.
-    """
-    # Nothing to composite
-    if not brand or not (brand.logo_url or brand.address or brand.company_name):
-        return image_url
-
-    # 1. Download image bytes from the Sunburst result URL
-    try:
-        if image_url.startswith("data:"):
-            _header, _, b64data = image_url.partition(",")
-            image_bytes = base64.b64decode(b64data)
-        elif image_url.startswith("http"):
-            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-                resp = await client.get(image_url)
-                resp.raise_for_status()
-                image_bytes = resp.content
-        else:
-            # Unsupported scheme (e.g. local path) — skip compositing
-            return image_url
-    except Exception as e:
-        logger.warning(f"Failed to download image for brand compositing: {e}")
-        return image_url
-
-    # 2. Composite brand elements onto the image
-    try:
-        composited_bytes = composite_brand_elements(
-            image_bytes=image_bytes,
-            brand_kit=brand,
-            aspect_ratio=aspect_ratio,
-        )
-    except Exception as e:
-        logger.warning(f"Brand compositing failed: {e}")
-        return image_url
-
-    # 3. Re-upload composited image to Cloudinary for a stable public URL
-    try:
-        b64 = base64.b64encode(composited_bytes).decode("ascii")
-        data_url = f"data:image/png;base64,{b64}"
-        new_url = await upload_image_to_cloudinary(
-            data_url,
-            folder="published",
-            public_id=f"brand_composited_{uuid.uuid4().hex[:12]}",
-            tags=["brand-kit", "composited"],
-        )
-        return new_url
-    except Exception as e:
-        logger.warning(f"Failed to upload composited image to Cloudinary: {e}")
-        return image_url
-
-
-async def _generate_single_image(
-    prompt: str,
-    aspect_ratio: str,
-    reference_images: List[dict],
-    is_primary: bool,
-    brand,
-    platforms: Optional[List[str]] = None,
-) -> Optional[ImageVariant]:
-    """Generate a single image variant via Sunburst API."""
-    
-    # Parse aspect ratio to dimensions
-    width, height = _aspect_to_dimensions(aspect_ratio)
-    
-    # Build the prompt with brand context and any reference descriptions
-    full_prompt = _build_image_prompt(
-        prompt,
-        aspect_ratio,
-        brand,
-        platforms=platforms,
-        reference_images=reference_images,
-    )
-    
-    # Call Sunburst API (using OpenAI-compatible endpoint)
-    try:
-        image_url = await _call_sunburst_api(
-            prompt=full_prompt,
-            size=f"{width}x{height}",
-            reference_images=reference_images,
-        )
-    except Exception as e:
-        logger.error(f"Sunburst API call failed: {e}")
-        raise
-
-    # Composite brand elements (logo / address / company name) onto the generated image
-    if brand and (brand.logo_url or brand.address or brand.company_name):
-        try:
-            image_url = await _apply_brand_compositing(image_url, brand, aspect_ratio)
-        except Exception as e:
-            logger.warning(f"Brand compositing skipped for variant: {e}")
-
-    return ImageVariant(
-            id=uuid.uuid4(),
-            url=image_url,
-            aspect_ratio=aspect_ratio,
-            width=width,
-            height=height,
-            is_primary=is_primary,
-            prompt_used=full_prompt,
-            reference_image_ids=[],  # Would track actual ref IDs
-            platforms=list(platforms or []),
-        )
-
-
-def _aspect_to_dimensions(aspect_ratio: str) -> tuple:
-    """Convert aspect ratio to pixel dimensions divisible by 16 (required by Sunburst API)."""
-    ratios = {
-        "1:1": (1024, 1024),      # Universal square (IG/FB/LinkedIn)
-        "4:5": (1024, 1280),      # Instagram/Facebook portrait feed (exact 4:5)
-        "1.91:1": (1200, 624),    # LinkedIn/Facebook landscape (~1.91:1)
-        "9:16": (1008, 1792),     # Stories/Reels (exact 9:16)
-    }
-    return ratios.get(aspect_ratio, (1024, 1024))
-
-
-def _build_image_prompt(
-    base_prompt: str,
-    aspect_ratio: str,
-    brand,
-    platforms: Optional[List[str]] = None,
-    reference_images: Optional[List[dict]] = None,
-) -> str:
-    """Enhance prompt with brand context and technical specs."""
-    parts = [base_prompt]
-    
-    if brand.primary_color:
-        parts.append(f"Primary brand color: {brand.primary_color}")
-    if brand.secondary_color:
-        parts.append(f"Secondary brand color: {brand.secondary_color}")
-    if brand.tone:
-        parts.append(f"Visual tone: {brand.tone}")
-    if platforms:
-        parts.append(f"Optimized for: {', '.join(p.title() for p in platforms)}")
-    if reference_images:
-        ref_notes = [
-            f"{r.get('role', 'reference')}: {r['description']}"
-            for r in reference_images
-            if r.get("description")
-        ]
-        if ref_notes:
-            parts.append("Reference guidance: " + "; ".join(ref_notes[:3]))
-    
-    parts.append(f"Aspect ratio: {aspect_ratio}")
-    parts.append("High quality, professional, sharp details")
-    
-    return " | ".join(parts)
 
 
 @traceable(name="sunburst_image_generation", run_type="llm")
@@ -520,3 +495,47 @@ def _create_placeholder_variant(
         reference_image_ids=[],
         platforms=list(platforms or []),
     )
+
+
+def _aspect_to_dimensions(aspect_ratio: str) -> tuple:
+    """Convert aspect ratio to pixel dimensions divisible by 16 (required by Sunburst API)."""
+    ratios = {
+        "1:1": (1024, 1024),      # Universal square (IG/FB/LinkedIn)
+        "4:5": (1024, 1280),      # Instagram/Facebook portrait feed (exact 4:5)
+        "1.91:1": (1200, 624),    # LinkedIn/Facebook landscape (~1.91:1)
+        "9:16": (1008, 1792),     # Stories/Reels (exact 9:16)
+    }
+    return ratios.get(aspect_ratio, (1024, 1024))
+
+
+def _build_image_prompt(
+    base_prompt: str,
+    aspect_ratio: str,
+    brand,
+    platforms: Optional[List[str]] = None,
+    reference_images: Optional[List[dict]] = None,
+) -> str:
+    """Enhance prompt with brand context and technical specs."""
+    parts = [base_prompt]
+    
+    if brand.primary_color:
+        parts.append(f"Primary brand color: {brand.primary_color}")
+    if brand.secondary_color:
+        parts.append(f"Secondary brand color: {brand.secondary_color}")
+    if brand.tone:
+        parts.append(f"Visual tone: {brand.tone}")
+    if platforms:
+        parts.append(f"Optimized for: {', '.join(p.title() for p in platforms)}")
+    if reference_images:
+        ref_notes = [
+            f"{r.get('role', 'reference')}: {r['description']}"
+            for r in reference_images
+            if r.get("description")
+        ]
+        if ref_notes:
+            parts.append("Reference guidance: " + "; ".join(ref_notes[:3]))
+    
+    parts.append(f"Aspect ratio: {aspect_ratio}")
+    parts.append("High quality, professional, sharp details")
+    
+    return " | ".join(parts)

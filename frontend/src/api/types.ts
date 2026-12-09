@@ -113,6 +113,9 @@ export interface JobCreate {
   aspect_ratios?: ImageAspectRatio[]
   platform_aspect_ratios?: Partial<Record<Platform, ImageAspectRatio>>
   generate_image?: boolean
+  include_logo?: boolean
+  include_address?: boolean
+  include_company_name?: boolean
 }
 
 export interface JobResponse extends IDMixin, TimestampMixin {
@@ -138,6 +141,9 @@ export interface JobResponse extends IDMixin, TimestampMixin {
   aspect_ratios?: ImageAspectRatio[]
   platform_aspect_ratios?: Partial<Record<Platform, ImageAspectRatio>>
   generate_image?: boolean
+  include_logo?: boolean
+  include_address?: boolean
+  include_company_name?: boolean
 }
 
 export interface JobListResponse {
@@ -449,6 +455,7 @@ export interface SEOKeywordGenerateRequest {
   source_context?: string
   platforms: string[]
   regenerate?: boolean
+  number_of_keywords?: number
 }
 
 export interface SEOKeywordGenerateResponse {

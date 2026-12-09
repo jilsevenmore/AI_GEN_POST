@@ -1,6 +1,7 @@
 """SEO keyword generation service with AI + web search for competitor research."""
 import logging
 import re
+import difflib
 from typing import List, Optional, Dict, Any
 from uuid import UUID, uuid4
 from datetime import datetime, timezone
@@ -33,6 +34,7 @@ class SEOService:
         source_context: Optional[str] = None,
         platforms: Optional[List[str]] = None,
         regenerate: bool = False,
+        number_of_keywords: Optional[int] = 25,
     ) -> Dict[str, Any]:
         """
         Generate SEO keywords for a content item.
@@ -42,6 +44,8 @@ class SEOService:
         being created), generates keywords from prompt text only and returns them without
         saving to the database.
         """
+        # Clamp requested count to a sane range
+        number_of_keywords = max(1, min(number_of_keywords or 25, 100))
         # Try to fetch content from database
         content = None
         job = None
@@ -57,14 +61,6 @@ class SEOService:
         except Exception:
             content = None
             job = None
-
-        # If regenerating and content exists, delete existing keywords first
-        if regenerate and content:
-            try:
-                await self.db.execute(delete(SEOKeyword).where(SEOKeyword.content_id == content_id))
-                await self.db.commit()
-            except Exception:
-                await self.db.rollback()
 
         # Build the text to extract keywords from
         text_parts: List[str] = []
@@ -91,6 +87,7 @@ class SEOService:
             combined_text=combined_text,
             audience=audience,
             platforms=platforms,
+            number_of_keywords=number_of_keywords,
         )
 
         # Extract hashtags from platform contents if content exists
@@ -104,24 +101,50 @@ class SEOService:
                         seen_tags.add(clean.lower())
                         hashtags.append(clean)
 
-        # Combine AI keywords + hashtags, deduplicate
+        # Combine AI keywords + hashtags, deduplicate (exact + fuzzy ~70%)
         all_keywords: List[str] = []
-        seen_kw = set()
+        seen_kw: List[str] = []
+
+        def _is_similar(a: str, b: str, threshold: float = 0.70) -> bool:
+            """Return True if two keyword strings are >= threshold similar."""
+            if not a or not b:
+                return False
+            ratio = difflib.SequenceMatcher(None, a.lower(), b.lower()).ratio()
+            return ratio >= threshold
+
         for kw in ai_keywords:
             clean = kw.strip().lower()
-            if clean and clean not in seen_kw:
-                seen_kw.add(clean)
-                all_keywords.append(kw.strip())
+            if not clean:
+                continue
+            # Skip if exact duplicate or fuzzy-similar to an already-accepted keyword
+            if any(_is_similar(clean, existing) for existing in seen_kw):
+                continue
+            seen_kw.append(clean)
+            all_keywords.append(kw.strip())
         for tag in hashtags:
-            if tag.lower() not in seen_kw:
-                seen_kw.add(tag.lower())
-                all_keywords.append(tag)
+            clean = tag.lower()
+            if not clean:
+                continue
+            if any(_is_similar(clean, existing) for existing in seen_kw):
+                continue
+            seen_kw.append(clean)
+            all_keywords.append(tag)
 
         # Save keywords to database only if content exists
         saved_keywords: List[SEOKeyword] = []
         if content:
             try:
-                for kw in all_keywords[:30]:
+                # Clear existing AI-generated keywords first, then insert new ones in the same
+                # transaction. This prevents permanent data loss if the insert fails after a
+                # delete has already been committed.
+                await self.db.execute(
+                    delete(SEOKeyword).where(
+                        SEOKeyword.content_id == content_id,
+                        SEOKeyword.source == "ai_generated",
+                    )
+                )
+
+                for kw in all_keywords[:number_of_keywords]:
                     kw_obj = SEOKeyword(
                         content_id=content_id,
                         company_id=content.company_id,
@@ -155,7 +178,7 @@ class SEOService:
                     "created_at": k.created_at if k.created_at else datetime.now(timezone.utc),
                     "content_id": content_id,
                     "company_id": content.company_id if content else content_id,
-                    "updated_at": k.updated_at if k.updated_at else datetime.now(timezone.utc),
+                    "updated_at": getattr(k, "updated_at", None) or datetime.now(timezone.utc),
                 }
                 for k in saved_keywords
             ]
@@ -173,7 +196,7 @@ class SEOService:
                     "company_id": content_id,
                     "updated_at": datetime.now(timezone.utc),
                 }
-                for kw in all_keywords[:30]
+                for kw in all_keywords[:number_of_keywords]
             ],
             "hashtags": hashtags,
         }
@@ -183,6 +206,7 @@ class SEOService:
         combined_text: str,
         audience: str,
         platforms: List[str],
+        number_of_keywords: int = 25,
     ) -> List[str]:
         """Use the AI model to generate SEO keywords from the combined text."""
         try:
@@ -206,12 +230,12 @@ Instructions:
 - Include commercial-intent keywords (e.g., "CRM software", "customer relationship management", "lead management tool").
 - Include long-tail keywords (e.g., "best CRM for small business", "affordable CRM software").
 - Include brand-relevant and category keywords.
-- Maximum 25 keywords.
+- Maximum {number_of_keywords} keywords.
 - Output format: keyword1, keyword2, keyword3, ..."""
 
             if not settings.OPENROUTER_API_KEY:
                 logger.warning("OPENROUTER_API_KEY not configured, returning fallback keywords")
-                return self._fallback_keywords(combined_text, platforms)
+                return self._fallback_keywords(combined_text, platforms, number_of_keywords)
 
             headers = {
                 "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
@@ -236,23 +260,23 @@ Instructions:
                 )
                 if resp.status_code != 200:
                     logger.warning(f"AI keyword generation failed: {resp.status_code} {resp.text[:200]}")
-                    return self._fallback_keywords(combined_text, platforms)
+                    return self._fallback_keywords(combined_text, platforms, number_of_keywords)
                 data = resp.json()
                 content_text = data.get("choices", [{}])[0].get("message", {}).get("content", "")
 
             if not content_text or not content_text.strip():
                 logger.warning("AI returned empty content, returning fallback keywords")
-                return self._fallback_keywords(combined_text, platforms)
+                return self._fallback_keywords(combined_text, platforms, number_of_keywords)
 
             # Parse comma-separated keywords
             keywords = [k.strip() for k in content_text.split(",") if k.strip()]
-            return keywords[:25]
+            return keywords[:number_of_keywords]
 
         except Exception as e:
             logger.warning(f"AI keyword generation error: {e}")
-            return self._fallback_keywords(combined_text, platforms)
+            return self._fallback_keywords(combined_text, platforms, number_of_keywords)
 
-    def _fallback_keywords(self, combined_text: str, platforms: List[str]) -> List[str]:
+    def _fallback_keywords(self, combined_text: str, platforms: List[str], number_of_keywords: int = 25) -> List[str]:
         """Generate fallback keywords from text when AI fails."""
         keywords: List[str] = []
         text_lower = combined_text.lower()
@@ -274,7 +298,7 @@ Instructions:
         # Add common marketing terms
         keywords.extend(["social media marketing", "digital marketing", "advertising", "target audience"])
 
-        return keywords[:25]
+        return keywords[:number_of_keywords]
 
     async def get_keywords_for_content(self, content_id: UUID) -> List[SEOKeyword]:
         """Get all SEO keywords for a content item."""

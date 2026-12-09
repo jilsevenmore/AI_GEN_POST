@@ -30,6 +30,11 @@ class SEOKeywordUpdate(BaseModel):
 class SEOKeywordResponse(SEOKeywordBase, IDMixin, TimestampMixin):
     content_id: UUID
     company_id: UUID
+    # updated_at is overridden as Optional because the SEOKeyword ORM model
+    # may not have an updated_at column (older DBs without the migration).
+    # Making it optional with a default prevents Pydantic from_attributes
+    # validation crashes when reading existing keyword rows.
+    updated_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -41,6 +46,7 @@ class SEOKeywordGenerateRequest(BaseModel):
     source_context: Optional[str] = None
     platforms: List[str] = Field(default_factory=list)
     regenerate: bool = False
+    number_of_keywords: Optional[int] = Field(default=25, ge=1, le=100)
 
 
 class SEOKeywordGenerateResponse(BaseModel):

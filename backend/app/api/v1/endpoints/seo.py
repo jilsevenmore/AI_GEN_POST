@@ -23,6 +23,31 @@ from app.schemas.seo import (
 )
 from app.services.seo_service import SEOService
 
+
+def _validate_seo_keyword(kw: SEOKeyword) -> SEOKeywordResponse:
+    """Validate an SEOKeyword ORM row into a response schema.
+
+    The SEOKeyword ORM model may lack an ``updated_at`` column on older
+    databases (missing migration). ``model_validate`` would then crash on
+    ``from_attributes`` access, so we fall back to a manual construction.
+    """
+    try:
+        return SEOKeywordResponse.model_validate(kw)
+    except AttributeError:
+        return SEOKeywordResponse(
+            id=kw.id,
+            keyword=kw.keyword,
+            source=kw.source,
+            platform=kw.platform,
+            search_volume=kw.search_volume,
+            difficulty=kw.difficulty,
+            content_id=kw.content_id,
+            company_id=kw.company_id,
+            created_at=kw.created_at,
+            updated_at=None,
+        )
+
+
 router = APIRouter()
 
 
@@ -95,6 +120,7 @@ async def generate_seo_keywords(
             source_context=request.source_context,
             platforms=request.platforms,
             regenerate=request.regenerate,
+            number_of_keywords=request.number_of_keywords,
         )
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -116,6 +142,7 @@ async def generate_seo_keywords_from_text(
             combined_text=request.prompt or "",
             audience="general audience",
             platforms=request.platforms or ["instagram", "facebook"],
+            number_of_keywords=request.number_of_keywords or 25,
         )
         hashtags = []
         all_keywords = []
@@ -143,7 +170,7 @@ async def generate_seo_keywords_from_text(
                 created_at=datetime.now(timezone.utc),
                 updated_at=datetime.now(timezone.utc),
             )
-            for kw in all_keywords[:30]
+            for kw in all_keywords[:request.number_of_keywords or 25]
         ]
 
         return SEOKeywordGenerateResponse(
@@ -176,7 +203,9 @@ async def get_content_keywords(
     except Exception:
         # seo_keywords table may not exist yet (no Alembic migration) — return empty list
         keywords = []
-    return [SEOKeywordResponse.model_validate(k) for k in keywords]
+    # model_validate is wrapped because SEOKeyword ORM rows may lack an
+    # updated_at column on older databases (missing migration).
+    return [_validate_seo_keyword(k) for k in keywords]
 
 
 @router.post("/keywords", response_model=SEOKeywordResponse, status_code=status.HTTP_201_CREATED)
@@ -204,7 +233,7 @@ async def add_seo_keyword(
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to add keyword: {str(e)}")
-    return SEOKeywordResponse.model_validate(kw)
+    return _validate_seo_keyword(kw)
 
 
 @router.patch("/keywords/{keyword_id}", response_model=SEOKeywordResponse)
@@ -231,7 +260,7 @@ async def update_seo_keyword(
 
     await db.commit()
     await db.refresh(kw)
-    return SEOKeywordResponse.model_validate(kw)
+    return _validate_seo_keyword(kw)
 
 
 @router.delete("/keywords/{keyword_id}", status_code=status.HTTP_204_NO_CONTENT)

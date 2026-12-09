@@ -22,7 +22,11 @@ export function SeoContentDetailPage() {
   const [genModalOpen, setGenModalOpen] = useState(false)
   const [genPrompt, setGenPrompt] = useState('')
   const [genSourceContext, setGenSourceContext] = useState('')
+  const [genNumKeywords, setGenNumKeywords] = useState(25)
   const [generating, setGenerating] = useState(false)
+
+  // Keyword selection state (for bulk delete)
+  const [selectedKeywordIds, setSelectedKeywordIds] = useState<Set<string>>(new Set())
 
   // Manual keyword add state
   const [newKeyword, setNewKeyword] = useState('')
@@ -116,6 +120,10 @@ export function SeoContentDetailPage() {
 
   const handleGenerateKeywords = () => {
     if (!contentId) return
+    if (!genNumKeywords || genNumKeywords < 1) {
+      toast({ message: 'Please enter at least 1 keyword', type: 'error' })
+      return
+    }
     setGenerating(true)
     genMutation.mutate({
       content_id: contentId,
@@ -123,6 +131,7 @@ export function SeoContentDetailPage() {
       source_context: genSourceContext.trim() || undefined,
       platforms: content?.platforms || [],
       regenerate: false,
+      number_of_keywords: genNumKeywords,
     })
   }
 
@@ -145,6 +154,51 @@ export function SeoContentDetailPage() {
       const text = keywords.map((k) => k.keyword).join(', ')
       navigator.clipboard.writeText(text)
       toast({ message: 'All keywords copied', type: 'success' })
+    }
+  }
+
+  // Keyword selection handlers
+  const toggleKeywordSelection = (keywordId: string) => {
+    setSelectedKeywordIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(keywordId)) {
+        next.delete(keywordId)
+      } else {
+        next.add(keywordId)
+      }
+      return next
+    })
+  }
+
+  const toggleSelectAll = () => {
+    if (keywords?.length > 0 && selectedKeywordIds.size === keywords.length) {
+      setSelectedKeywordIds(new Set())
+    } else {
+      setSelectedKeywordIds(new Set(keywords?.map((k) => k.id) || []))
+    }
+  }
+
+  const handleDeleteSelected = async () => {
+    if (selectedKeywordIds.size === 0) return
+    if (!window.confirm(`Delete ${selectedKeywordIds.size} selected keyword(s)?`)) return
+    const errors: string[] = []
+    await Promise.all(
+      Array.from(selectedKeywordIds).map(async (id) => {
+        try {
+          await delKwMutation.mutateAsync(id)
+        } catch {
+          errors.push(id)
+        }
+      })
+    )
+    setSelectedKeywordIds(new Set())
+    if (errors.length === 0) {
+      toast({ message: `Deleted ${selectedKeywordIds.size} keyword(s)`, type: 'success' })
+    } else {
+      toast({
+        message: `Deleted ${selectedKeywordIds.size - errors.length} of ${selectedKeywordIds.size} keyword(s)`,
+        type: 'error',
+      })
     }
   }
 
@@ -296,54 +350,108 @@ export function SeoContentDetailPage() {
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                  {keywords?.map((kw) => (
-                    <div
-                      key={kw.id}
-                      className="p-3 rounded-lg border border-gray-200 bg-white flex items-center justify-between"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <span className="text-sm font-medium text-gray-900 truncate block" title={kw.keyword}>
-                          {kw.keyword}
-                        </span>
-                        <div className="flex items-center gap-1 mt-1">
-                          <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">
+                <>
+                  {/* Select all bar */}
+                  <div className="flex items-center justify-between gap-3 mb-3 px-2">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={keywords.length > 0 && selectedKeywordIds.size === keywords.length}
+                        onChange={toggleSelectAll}
+                        className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                      />
+                      <span className="text-sm font-medium text-gray-700">
+                        Select all ({selectedKeywordIds.size}/{keywords.length})
+                      </span>
+                    </div>
+                    {selectedKeywordIds.size > 0 && (
+                      <button
+                        onClick={handleDeleteSelected}
+                        className="text-sm font-medium text-red-600 hover:text-red-800 underline"
+                      >
+                        Delete selected ({selectedKeywordIds.size})
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                    {keywords?.map((kw) => (
+                      <div
+                        key={kw.id}
+                        className="p-4 rounded-xl border border-gray-200 bg-white hover:border-primary-200 hover:shadow-md transition-all flex flex-col cursor-pointer"
+                        onClick={() => toggleKeywordSelection(kw.id)}
+                      >
+                        {/* Card header: checkbox + keyword text */}
+                        <div className="flex items-center justify-between mb-3">
+                          <input
+                            type="checkbox"
+                            checked={selectedKeywordIds.has(kw.id)}
+                            onChange={(e) => {
+                              e.stopPropagation()
+                              toggleKeywordSelection(kw.id)
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 mt-0.5"
+                          />
+                          <span
+                            className="text-base font-semibold text-gray-900 truncate block"
+                            title={kw.keyword}
+                          >
+                            {kw.keyword}
+                          </span>
+                        </div>
+
+                        {/* Badges row */}
+                        <div className="flex flex-wrap gap-2 mb-3">
+                          <span
+                            className="text-xs px-2 py-1 rounded bg-gray-100 text-gray-600 border border-gray-200"
+                          >
                             {kw.source}
                           </span>
-                          <span className="text-xs px-1.5 py-0.5 rounded bg-primary-50 text-primary-700 border border-primary-100">
+                          <span
+                            className="text-xs px-2 py-1 rounded bg-primary-50 text-primary-700 border border-primary-100"
+                          >
                             {kw.platform}
                           </span>
                           {kw.search_volume && (
-                            <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">
+                            <span className="text-xs px-2 py-1 rounded bg-gray-100 text-gray-600 border border-gray-200">
                               SV: {kw.search_volume}
                             </span>
                           )}
                           {kw.difficulty && (
-                            <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">
+                            <span className="text-xs px-2 py-1 rounded bg-gray-100 text-gray-600 border border-gray-200">
                               KD: {kw.difficulty}
                             </span>
                           )}
                         </div>
+
+                        {/* Action buttons */}
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-50">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleCopyKeyword(kw.keyword)
+                            }}
+                            className="p-2 rounded hover:bg-gray-100 text-gray-400 hover:text-primary-600 transition-colors"
+                            title="Copy keyword"
+                          >
+                            <Copy className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleDeleteKeyword(kw.id)
+                            }}
+                            className="p-2 rounded hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors"
+                            title="Delete keyword"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1 ml-2">
-                        <button
-                          onClick={() => handleCopyKeyword(kw.keyword)}
-                          className="text-gray-400 hover:text-primary-600 p-1"
-                          title="Copy"
-                        >
-                          <Copy className="h-3 w-3" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteKeyword(kw.id)}
-                          className="text-gray-400 hover:text-red-600 p-1"
-                          title="Delete"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                </>
               )}
             </div>
 
@@ -415,6 +523,24 @@ export function SeoContentDetailPage() {
                   placeholder="Paste any additional source text or competitor notes..."
                   className="input"
                 />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Number of Keywords
+                </label>
+                <input
+                  type="number"
+                  value={genNumKeywords === 0 ? '' : genNumKeywords}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value)
+                    setGenNumKeywords(Number.isNaN(v) || v < 0 ? 0 : Math.min(v, 100))
+                  }}
+                  max={100}
+                  placeholder="0"
+                  className="input w-24"
+                />
+                <p className="mt-1 text-xs text-gray-500">How many SEO keywords to generate (1–100).</p>
               </div>
 
               <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">

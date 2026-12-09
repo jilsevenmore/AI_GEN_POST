@@ -24,6 +24,9 @@ const jobSchema = z.object({
   instagram_cover_image_url: z.string().url().optional().or(z.literal('')),
   aspect_ratios: z.array(z.enum(['1:1', '4:5', '1.91:1', '9:16'])).default([]),
   generate_image: z.boolean().default(false),
+  include_logo: z.boolean().default(true),
+  include_address: z.boolean().default(true),
+  include_company_name: z.boolean().default(false),
 })
 
 type JobForm = z.infer<typeof jobSchema>
@@ -283,6 +286,11 @@ export function JobFormPage() {
   const [selectedAspectRatios, setSelectedAspectRatios] = useState<ImageAspectRatio[]>([])
   const [platformAspectRatios, setPlatformAspectRatios] = useState<Partial<Record<Platform, ImageAspectRatio>>>({})
   const allowedAspectRatios = getAllowedAspectRatios(selectedPlatforms || [])
+
+  // Brand kit options for image compositing
+  const [includeLogo, setIncludeLogo] = useState(true)
+  const [includeAddress, setIncludeAddress] = useState(true)
+  const [includeCompanyName, setIncludeCompanyName] = useState(false)
 
   useEffect(() => {
     const activePlatforms = selectedPlatforms || []
@@ -545,7 +553,10 @@ export function JobFormPage() {
       instagram_cover_image_url: showInstagramOptions && instagramCoverImageUrl ? instagramCoverImageUrl : undefined,
       aspect_ratios: isMultiPlatform ? [] : selectedAspectRatios,
       platform_aspect_ratios: resolvedPlatformRatios,
-      generate_image: jobType === 'blog' ? false : data.generate_image,
+      generate_image: data.generate_image,
+      include_logo: includeLogo,
+      include_address: includeAddress,
+      include_company_name: includeCompanyName,
     }
 
     try {
@@ -843,27 +854,25 @@ export function JobFormPage() {
               {selectedPlatforms.length === 0 && <p className="mt-1 text-sm text-yellow-600">Select at least one platform for publishing.</p>}
             </div>
 
-            {/* Generate Image Toggle (social posts only) */}
-            {jobType !== 'blog' && (
-              <div className="flex items-center justify-between pt-2">
-                <div className="flex items-center gap-3">
-                  <input
-                    {...register('generate_image')}
-                    id="generate_image"
-                    type="checkbox"
-                    className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting}
-                  />
-                  <label htmlFor="generate_image" className="text-sm font-semibold text-gray-700">
-                    Generate AI Image
-                  </label>
-                  <p className="text-xs text-gray-500">
-                    {generateImage ? 'Image will be created alongside your content' : 'Skip image generation (text only)'}
-                  </p>
-                </div>
+            {/* Generate Image Toggle */}
+            <div className="flex items-center justify-between pt-2">
+              <div className="flex items-center gap-3">
+                <input
+                  {...register('generate_image')}
+                  id="generate_image"
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting}
+                />
+                <label htmlFor="generate_image" className="text-sm font-semibold text-gray-700">
+                  Generate AI Image
+                </label>
+                <p className="text-xs text-gray-500">
+                  {generateImage ? 'Image will be created alongside your content' : 'Skip image generation (text only)'}
+                </p>
               </div>
-            )}
+            </div>
 
-            {jobType !== 'blog' && generateImage && (
+            {generateImage && (
               <>
                 <h2 className="text-lg font-semibold text-gray-900">Image Settings</h2>
 
@@ -880,9 +889,39 @@ export function JobFormPage() {
               </label>
 
               {selectedPlatforms.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-3 text-sm text-gray-500">
-                  Select one or more platforms above to choose aspect ratios tailored to each platform&apos;s size limits.
-                </div>
+                jobType === 'blog' ? (
+                  <div>
+                    <p className="text-xs text-gray-500 mb-2">
+                      Blog featured image — choose an aspect ratio:
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {ASPECT_RATIOS.map((ratio) => {
+                        const isSelected = selectedAspectRatios.includes(ratio.value)
+                        return (
+                          <button
+                            key={ratio.value}
+                            type="button"
+                            onClick={() => toggleAspectRatio(ratio.value)}
+                            className={clsx(
+                              'flex items-center gap-2 px-4 py-2 rounded-lg border-2 text-sm font-medium transition-all',
+                              isSelected
+                                ? 'border-primary-500 bg-primary-50 text-primary-700'
+                                : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                            )} disabled={isSubmitting}>
+                            {ratio.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <p className="mt-1 text-sm text-gray-500">
+                      Leave empty to auto-select Square (1:1) for your blog featured image.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-3 text-sm text-gray-500">
+                    Select one or more platforms above to choose aspect ratios tailored to each platform&apos;s size limits.
+                  </div>
+                )
               ) : selectedPlatforms.length === 1 ? (
                 <>
                   <div className="mb-2 flex items-center gap-2 text-xs text-gray-500">
@@ -975,7 +1014,48 @@ export function JobFormPage() {
                 </div>
               )}
             </div>
-          </>)}  
+          </>)}
+
+            {/* Brand Kit Options */}
+            <div className="border-t border-gray-200 pt-6">
+              <div className="flex items-center justify-between pt-2">
+                <div className="flex items-center gap-3">
+                  <input
+                    {...register('include_logo')}
+                    id="include_logo"
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting}
+                  />
+                  <label htmlFor="include_logo" className="text-sm font-semibold text-gray-700">
+                    Include Logo
+                  </label>
+                </div>
+                <div className="flex items-center gap-3">
+                  <input
+                    {...register('include_address')}
+                    id="include_address"
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting}
+                  />
+                  <label htmlFor="include_address" className="text-sm font-semibold text-gray-700">
+                    Include Address
+                  </label>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 mt-2">
+                <input
+                  {...register('include_company_name')}
+                  id="include_company_name"
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting}
+                />
+                <label htmlFor="include_company_name" className="text-sm font-semibold text-gray-700">
+                  Include Company Name
+                </label>
+                <p className="text-xs text-gray-500">Add company name to top-left corner</p>
+              </div>
+              <p className="mt-1 text-xs text-gray-500">Brand elements are composited onto generated images.</p>
+            </div>
 
             {jobType !== 'blog' && (
               <div className="border-t border-gray-200 pt-6">
@@ -1054,7 +1134,7 @@ export function JobFormPage() {
               <span className="w-5 h-5 rounded-full bg-primary-200 text-primary-800 flex items-center justify-center text-xs flex-shrink-0">2</span>
               <span><strong>Content Draft:</strong> Writes tailored copy for each selected platform</span>
             </li>
-            {jobType !== 'blog' && generateImage && (
+            {generateImage && (
               <li className="flex items-start gap-2">
                 <span className="w-5 h-5 rounded-full bg-primary-200 text-primary-800 flex items-center justify-center text-xs flex-shrink-0">3</span>
                 <span><strong>Image Generation:</strong> Renders imagery matched to aspect ratios</span>
@@ -1101,3 +1181,4 @@ export function JobFormPage() {
     </>
   )
 }
+

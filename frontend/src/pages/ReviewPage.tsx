@@ -47,7 +47,10 @@ export function ReviewPage() {
   const [regenPromptPlatform, setRegenPromptPlatform] = useState<Platform | null>(null)
   const [platformFeedbacks, setPlatformFeedbacks] = useState<Partial<Record<Platform, string>>>({})
   const [regeneratingPlatform, setRegeneratingPlatform] = useState<Platform | null>(null)
-
+  
+  // Image preview modal state
+  const [previewImageId, setPreviewImageId] = useState<string | null>(null)
+  
   // Handle undefined jobId
   const jobIdString = jobId ?? null
 
@@ -515,9 +518,15 @@ export function ReviewPage() {
                   <button
                     key={variant.id}
                     type="button"
-                    onClick={() => setSelectedImageId(variant.id)}
+                    onClick={(e) => {
+                      if (e.shiftKey) {
+                        setSelectedImageId(variant.id)
+                      } else {
+                        setPreviewImageId(variant.id)
+                      }
+                    }}
                     className={clsx(
-                      'relative w-full h-56 bg-gray-100 rounded-lg overflow-hidden border-2 transition-all',
+                      'relative w-full h-56 bg-gray-100 rounded-lg overflow-hidden border-2 transition-all cursor-pointer hover:border-primary-300',
                       isMultiPlatformImages
                         ? isKept
                           ? 'border-emerald-500 ring-2 ring-emerald-500/20'
@@ -532,7 +541,7 @@ export function ReviewPage() {
                     <img
                       src={variant.url}
                       alt={`Image variant ${variant.aspect_ratio}`}
-                      className="w-full h-full object-contain"
+                      className="w-full h-full object-contain cursor-pointer hover:scale-105 transition-transform duration-200"
                     />
                     {!isMultiPlatformImages && isFocused && (
                       <div className="absolute inset-0 bg-primary-600/10 flex items-center justify-center">
@@ -542,6 +551,7 @@ export function ReviewPage() {
                     <div className="absolute bottom-0 left-0 right-0 p-2 bg-black/65 text-white text-xs flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-medium">{variant.aspect_ratio}</span>
+                        <span className="text-xs font-medium text-primary-600">{variant.width}×{variant.height}</span>
                         {variant.platforms && variant.platforms.length > 0 && (
                           <span className="text-gray-200 capitalize">
                             • {variant.platforms.join(', ')}
@@ -557,6 +567,7 @@ export function ReviewPage() {
                         variant.is_primary && <span className="badge badge-primary">Primary</span>
                       )}
                     </div>
+
                   </button>
                 )
               })}
@@ -800,6 +811,63 @@ export function ReviewPage() {
           </div>
         </div>
       </div>
+
+      {/* Image Preview Modal */}
+      {previewImageId && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4">
+          <div className="relative w-full max-w-[90vw] max-h-[90vh] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+              <div className="flex items-center gap-2">
+                <Image className="h-5 w-5 text-gray-600" />
+                <span className="text-lg font-semibold text-gray-900">Image Preview</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewImageId(null)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            
+            <div className="flex-1 flex items-center justify-center bg-gray-50 overflow-auto p-4">
+              {previewImageId && (
+                <div className="relative w-full h-full max-w-full max-h-[80vh] flex items-center justify-center">
+                  {content.image_variants.find((v) => v.id === previewImageId) && (
+                    <div className="relative w-full h-full flex items-center justify-center">
+                      <img
+                        src={content.image_variants.find((v) => v.id === previewImageId)!.url}
+                        alt="Image preview"
+                        className="w-full h-full object-contain max-w-[85vw] max-h-[80vh] shadow-2xl rounded-lg border border-gray-200"
+                      />
+                      <div className="absolute top-4 left-4 bg-black/60 text-white text-xs px-2 py-1 rounded-md flex items-center gap-2">
+                        <Image className="h-4 w-4" />
+                        <span className="font-medium">{content.image_variants.find((v) => v.id === previewImageId)!.aspect_ratio}</span>
+                        <span className="text-xs font-medium text-gray-200">{content.image_variants.find((v) => v.id === previewImageId)!.width}×{content.image_variants.find((v) => v.id === previewImageId)!.height}</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between bg-white">
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-gray-600">
+                  Click to zoom, drag to pan
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewImageId(null)}
+                className="btn-primary px-6 py-2"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -178,6 +178,18 @@ class JobCreate(BaseModel):
         default=False,
         description="Whether to generate an image alongside the content. If false, image generation is skipped entirely.",
     )
+    include_logo: bool = Field(
+        default=True,
+        description="Whether to composite brand logo onto generated image.",
+    )
+    include_address: bool = Field(
+        default=True,
+        description="Whether to composite brand address onto generated image.",
+    )
+    include_company_name: bool = Field(
+        default=False,
+        description="Whether to composite company name onto generated image.",
+    )
 
 
 class JobResponse(IDMixin, TimestampMixin):
@@ -203,6 +215,9 @@ class JobResponse(IDMixin, TimestampMixin):
     aspect_ratios: Optional[List[ImageAspectRatio]] = None
     platform_aspect_ratios: Optional[Dict[str, ImageAspectRatio]] = None
     generate_image: bool = False
+    include_logo: bool = True
+    include_address: bool = True
+    include_company_name: bool = False
 
     class Config:
         from_attributes = True
