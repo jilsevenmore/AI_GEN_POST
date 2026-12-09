@@ -52,6 +52,18 @@ class JobInput(BaseModel):
         default=False,
         description="Whether to generate an image alongside the content. If false, image generation is skipped entirely.",
     )
+    include_logo: bool = Field(
+        default=True,
+        description="Whether to composite brand logo onto generated image.",
+    )
+    include_address: bool = Field(
+        default=True,
+        description="Whether to composite brand address onto generated image.",
+    )
+    include_company_name: bool = Field(
+        default=False,
+        description="Whether to composite company name onto generated image.",
+    )
 
 
 class TextBrief(BaseModel):

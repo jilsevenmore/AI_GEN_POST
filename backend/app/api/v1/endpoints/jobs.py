@@ -59,6 +59,9 @@ async def create_job(
         aspect_ratios=filtered_ratios,
         platform_aspect_ratios=filtered_platform_ratios,
         generate_image=job_data.generate_image,
+        include_logo=job_data.include_logo,
+        include_address=job_data.include_address,
+        include_company_name=job_data.include_company_name,
         status=JobStatus.pending,
         progress=0,
         current_step="queued",
@@ -100,6 +103,9 @@ async def create_job(
         aspect_ratios=filtered_ratios,
         platform_aspect_ratios=filtered_platform_ratios,
         generate_image=job_data.generate_image,
+        include_logo=job_data.include_logo,
+        include_address=job_data.include_address,
+        include_company_name=job_data.include_company_name,
     )
     
     brand_kit_data = BrandKitData(

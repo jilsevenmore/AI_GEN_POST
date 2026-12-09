@@ -106,6 +106,9 @@ def composite_brand_elements(
     image_bytes: bytes,
     brand_kit: BrandKit,
     aspect_ratio: str = "1:1",
+    include_logo: bool = True,
+    include_address: bool = True,
+    include_company_name: bool = False,
 ) -> bytes:
     """
     Composite logo and address onto generated image using Pillow.
@@ -117,6 +120,9 @@ def composite_brand_elements(
         image_bytes: Raw bytes of the generated image
         brand_kit: BrandKit with logo_url, address, colors
         aspect_ratio: Image aspect ratio for positioning
+        include_logo: Whether to composite logo onto image
+        include_address: Whether to composite address onto image
+        include_company_name: Whether to composite company name onto image
         
     Returns:
         Composited image bytes
@@ -127,7 +133,7 @@ def composite_brand_elements(
         logger.warning("Pillow not installed, skipping brand compositing")
         return image_bytes
     
-    # Open base image
+    # Open base image - preserve transparency if PNG
     base_img = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
     width, height = base_img.size
     
@@ -138,15 +144,19 @@ def composite_brand_elements(
     # Calculate positions based on aspect ratio
     positions = _calculate_positions(width, height, aspect_ratio)
     
-    # 1. Add logo (top-right or bottom-right)
-    if brand_kit.logo_url:
+    # 1. Add logo (top-right corner)
+    if include_logo and brand_kit.logo_url:
         logo_img = _load_logo(brand_kit.logo_url, max_size=(width // 5, height // 5))
         if logo_img:
+            # Ensure logo has alpha channel for transparency
+            if logo_img.mode != 'RGBA':
+                logo_img = logo_img.convert('RGBA')
             logo_pos = positions["logo"]
-            overlay.paste(logo_img, logo_pos, logo_img if logo_img.mode == "RGBA" else None)
+            # Paste logo with alpha channel as mask for transparency
+            overlay.paste(logo_img, logo_pos, logo_img)
     
-    # 2. Add address (bottom-left or bottom-center)
-    if brand_kit.address:
+    # 2. Add address (bottom-left corner)
+    if include_address and brand_kit.address:
         address_text = _format_address(brand_kit.address)
         font_size = max(12, min(width, height) // 50)
         font = _get_font(font_size)
@@ -161,40 +171,43 @@ def composite_brand_elements(
         x = address_pos[0]
         y = address_pos[1] - text_height - 10  # 10px padding from bottom
         
-        # Add background for readability
+        # Add semi-transparent background for readability
         padding = 8
         bg_coords = [
             x - padding, y - padding,
             x + text_width + padding, y + text_height + padding
         ]
-        draw.rounded_rectangle(bg_coords, radius=6, fill=(0, 0, 0, 180))
+        draw.rounded_rectangle(bg_coords, radius=6, fill=(0, 0, 0, 160))
         
         # Draw text
         draw.text((x, y), address_text, font=font, fill=(255, 255, 255, 255))
     
-    # 3. Add company name (optional, top-left)
-    if brand_kit.company_name and width > 800:
+    # 3. Add company name (optional, top-left corner)
+    if include_company_name and brand_kit.company_name and width > 800:
         font_size = max(14, min(width, height) // 45)
         font = _get_font(font_size, bold=True)
         name_pos = positions["company_name"]
         
-        # Add subtle background
+        # Calculate text position
         bbox = draw.textbbox((0, 0), brand_kit.company_name, font=font)
         text_width = bbox[2] - bbox[0]
         text_height = bbox[3] - bbox[1]
+        
+        # Add semi-transparent background for readability
         padding = 8
         bg_coords = [
             name_pos[0] - padding, name_pos[1] - padding,
             name_pos[0] + text_width + padding, name_pos[1] + text_height + padding
         ]
-        draw.rounded_rectangle(bg_coords, radius=6, fill=(0, 0, 0, 150))
+        draw.rounded_rectangle(bg_coords, radius=6, fill=(0, 0, 0, 160))
         
-        draw.text(name_pos, brand_kit.company_name, font=font, fill=(255, 255, 255, 255))
+        # Draw text
+        draw.text((name_pos[0], name_pos[1]), brand_kit.company_name, font=font, fill=(255, 255, 255, 255))
     
     # Composite overlay onto base
     result = Image.alpha_composite(base_img, overlay)
     
-    # Convert back to bytes
+    # Convert back to bytes - preserve original format if possible
     output = io.BytesIO()
     result.save(output, format="PNG")
     return output.getvalue()

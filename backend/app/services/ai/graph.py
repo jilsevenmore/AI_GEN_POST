@@ -183,6 +183,9 @@ async def run_generation_job(
             aspect_ratios=db_job.aspect_ratios or [],
             platform_aspect_ratios=getattr(db_job, "platform_aspect_ratios", None) or {},
             generate_image=db_job.generate_image,
+            include_logo=getattr(db_job, "include_logo", True),
+            include_address=getattr(db_job, "include_address", True),
+            include_company_name=getattr(db_job, "include_company_name", False),
         )
         
         brand_kit_data = BrandKitData(

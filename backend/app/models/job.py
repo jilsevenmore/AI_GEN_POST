@@ -42,6 +42,9 @@ class Job(Base):
     aspect_ratios: Mapped[List[str]] = mapped_column(ARRAY(String), default=list, nullable=False)
     platform_aspect_ratios: Mapped[Dict[str, str]] = mapped_column(JSON, default=dict, nullable=False)
     generate_image: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    include_logo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    include_address: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    include_company_name: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )

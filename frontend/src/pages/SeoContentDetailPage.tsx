@@ -22,7 +22,11 @@ export function SeoContentDetailPage() {
   const [genModalOpen, setGenModalOpen] = useState(false)
   const [genPrompt, setGenPrompt] = useState('')
   const [genSourceContext, setGenSourceContext] = useState('')
+  const [genNumKeywords, setGenNumKeywords] = useState(25)
   const [generating, setGenerating] = useState(false)
+
+  // Keyword selection state (for bulk delete)
+  const [selectedKeywordIds, setSelectedKeywordIds] = useState<Set<string>>(new Set())
 
   // Manual keyword add state
   const [newKeyword, setNewKeyword] = useState('')
@@ -116,6 +120,10 @@ export function SeoContentDetailPage() {
 
   const handleGenerateKeywords = () => {
     if (!contentId) return
+    if (!genNumKeywords || genNumKeywords < 1) {
+      toast({ message: 'Please enter at least 1 keyword', type: 'error' })
+      return
+    }
     setGenerating(true)
     genMutation.mutate({
       content_id: contentId,
@@ -123,6 +131,7 @@ export function SeoContentDetailPage() {
       source_context: genSourceContext.trim() || undefined,
       platforms: content?.platforms || [],
       regenerate: false,
+      number_of_keywords: genNumKeywords,
     })
   }
 
@@ -147,6 +156,69 @@ export function SeoContentDetailPage() {
       toast({ message: 'All keywords copied', type: 'success' })
     }
   }
+
+  // Keyword selection handlers
+  const toggleKeywordSelection = (keywordId: string) => {
+    setSelectedKeywordIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(keywordId)) {
+        next.delete(keywordId)
+      } else {
+        next.add(keywordId)
+      }
+      return next
+    })
+  }
+
+  const toggleSelectAll = () => {
+    if (keywords && keywords.length > 0 && selectedKeywordIds.size === keywords.length) {
+      setSelectedKeywordIds(new Set())
+    } else {
+      setSelectedKeywordIds(new Set(keywords?.map((k) => k.id) || []))
+    }
+  }
+
+  const handleDeleteSelected = async () => {
+    if (selectedKeywordIds.size === 0) return
+    if (!window.confirm(`Delete ${selectedKeywordIds.size} selected keyword(s)?`)) return
+    const errors: string[] = []
+    await Promise.all(
+      Array.from(selectedKeywordIds).map(async (id) => {
+        try {
+          await delKwMutation.mutateAsync(id)
+        } catch {
+          errors.push(id)
+        }
+      })
+    )
+    setSelectedKeywordIds(new Set())
+    if (errors.length === 0) {
+      toast({ message: `Deleted ${selectedKeywordIds.size} keyword(s)`, type: 'success' })
+    } else {
+      toast({
+        message: `Deleted ${selectedKeywordIds.size - errors.length} of ${selectedKeywordIds.size} keyword(s)`,
+        type: 'error',
+      })
+    }
+  }
+
+  // Formatters for human-readable labels
+  const formatLabel = (value?: string) => {
+    if (!value) return ''
+    const map: Record<string, string> = {
+      meta_ads: 'Meta Ads',
+      social_post: 'Social Post',
+      ai_generated: 'AI',
+      manual: 'Manual',
+      instagram: 'Instagram',
+      facebook: 'Facebook',
+      linkedin: 'LinkedIn',
+      blog: 'Blog',
+    }
+    return map[value.toLowerCase()] || value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  }
+
+  const uniqueHashtags = Array.from(new Set(content?.hashtags || []))
 
   if (isLoading) {
     return (
@@ -202,74 +274,130 @@ export function SeoContentDetailPage() {
   }
 
   return (
-    <div className="w-full space-y-6 pb-12">
+    <div className="w-full space-y-5 pb-12">
       <SEO title={`SEO Keywords — ${content.title}`} description="Manage SEO keywords for your published post." path={`/seo/${contentId}`} />
 
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <button
-            onClick={() => navigate('/seo')}
-            className="btn-ghost p-2 inline-flex items-center gap-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to SEO List
-          </button>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className={`badge ${content.type === 'blog' ? 'badge-blue-100 text-blue-700' : 'badge-purple-100 text-purple-700'}`}>
-            {content.type.charAt(0).toUpperCase() + content.type.slice(1)}
-          </span>
-          <span className="badge badge-primary">{keywords?.length || 0} keywords</span>
-        </div>
+      {/* Top Navigation */}
+      <div className="flex items-center justify-between">
+        <button
+          onClick={() => navigate('/seo')}
+          className="btn-ghost px-2 py-1.5 inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to SEO List
+        </button>
+        <span className="text-xs font-medium text-gray-500">
+          {keywords?.length || 0} {(keywords?.length || 0) === 1 ? 'keyword' : 'keywords'}
+        </span>
       </div>
 
-      {/* Content Details Card */}
-      <div className="card mb-6">
-        <div className="p-6">
-          <h2 className="text-xl font-bold text-gray-900 mb-2">{content.title}</h2>
-          <div className="flex items-center gap-4 text-sm text-gray-600 mb-4">
-            <span><Tag className="h-3 w-3 mr-1" /> {content.type.charAt(0).toUpperCase() + content.type.slice(1)}</span>
-            <span><Share2 className="h-3 w-3 mr-1" /> {content.platforms.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(', ')}</span>
-            <span><BarChart3 className="h-3 w-3 mr-1" /> {new Date(content.created_at).toLocaleDateString()}</span>
+      {/* Main Minimal Card */}
+      <div className="card p-6 space-y-6">
+        {/* Post Header */}
+        <div className="border-b border-gray-100 pb-5">
+          <h1 className="text-xl font-bold text-gray-900 mb-2">{content.title}</h1>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+            <span className="inline-flex items-center gap-1">
+              <Tag className="h-3.5 w-3.5 text-gray-400" />
+              {formatLabel(content.type)}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Share2 className="h-3.5 w-3.5 text-gray-400" />
+              {content.platforms.map((p) => formatLabel(p)).join(', ')}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <BarChart3 className="h-3.5 w-3.5 text-gray-400" />
+              {new Date(content.created_at).toLocaleDateString()}
+            </span>
           </div>
+        </div>
 
-          {/* Hashtags Section */}
-          <div className="mb-6">
-            <h3 className="font-semibold text-gray-900 mb-3">Hashtags from Post</h3>
-            <div className="flex flex-wrap gap-2">
-              {content.hashtags.length > 0 ? (
-                content.hashtags.map((tag) => (
-                  <span key={tag} className="text-sm bg-primary-50 text-primary-700 px-3 py-1.5 rounded border border-primary-100">
-                    #{tag}
-                  </span>
-                ))
-              ) : (
-                <span className="text-sm text-gray-400 italic">No hashtags</span>
+        {/* Hashtags (Compact & Deduplicated) */}
+        <div>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2.5">
+            Hashtags from Post
+          </h2>
+          {uniqueHashtags.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {uniqueHashtags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => handleCopyKeyword(`#${tag}`)}
+                  title="Click to copy hashtag"
+                  className="text-xs bg-gray-50 hover:bg-primary-50 text-gray-600 hover:text-primary-700 px-2.5 py-1 rounded-full border border-gray-200 hover:border-primary-200 transition-colors"
+                >
+                  #{tag}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span className="text-sm text-gray-400 italic">No hashtags</span>
+          )}
+        </div>
+
+        {/* SEO Keywords Section */}
+        <div className="pt-2 border-t border-gray-100">
+          {/* Section Header + Primary Actions */}
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 className="text-base font-semibold text-gray-900">SEO Keywords</h2>
+              <p className="text-xs text-gray-500">
+                Click any keyword to copy, or select multiple to remove.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {keywords && keywords.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleCopyAll}
+                  className="btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy All
+                </button>
               )}
+              <button
+                type="button"
+                onClick={() => setGenModalOpen(true)}
+                className="btn-primary text-xs py-1.5 px-3.5 inline-flex items-center gap-1.5"
+                disabled={generating}
+              >
+                {generating ? (
+                  <>
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    Generating...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Generate AI Keywords
+                  </>
+                )}
+              </button>
             </div>
           </div>
 
-          {/* Keywords Section */}
-          <div>
-            <h3 className="font-semibold text-gray-900 mb-3">SEO Keywords for Meta Ads</h3>
-            <p className="text-sm text-gray-500 mb-4">
-              Use these keywords in your Meta Ads campaigns to target your audience
-            </p>
-
-            {/* Manual Add Keyword */}
-            <div className="flex gap-2 mb-6">
-              <input
-                type="text"
-                value={newKeyword}
-                onChange={(e) => setNewKeyword(e.target.value)}
-                placeholder="Add a custom keyword..."
-                className="input flex-1"
-              />
+          {/* Manual Add Keyword */}
+          <div className="flex flex-col sm:flex-row gap-2 mb-5">
+            <input
+              type="text"
+              value={newKeyword}
+              onChange={(e) => setNewKeyword(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && newKeyword.trim() && !addKwMutation.isPending) {
+                  e.preventDefault()
+                  handleAddKeyword()
+                }
+              }}
+              placeholder="Add a custom keyword..."
+              className="input flex-1 text-sm"
+            />
+            <div className="flex gap-2">
               <select
                 value={newKeywordPlatform}
                 onChange={(e) => setNewKeywordPlatform(e.target.value)}
-                className="input w-auto"
+                className="input w-auto text-sm"
               >
                 <option value="meta_ads">Meta Ads</option>
                 <option value="instagram">Instagram</option>
@@ -277,97 +405,130 @@ export function SeoContentDetailPage() {
                 <option value="linkedin">LinkedIn</option>
               </select>
               <button
+                type="button"
                 onClick={handleAddKeyword}
                 disabled={addKwMutation.isPending || !newKeyword.trim()}
-                className="btn-primary px-4"
+                className="btn-primary px-4 text-sm"
               >
                 {addKwMutation.isPending ? 'Adding...' : 'Add'}
               </button>
             </div>
+          </div>
 
-            {/* Keywords Grid */}
-            <div className="mb-6">
-              {keywords?.length === 0 && !kwLoading ? (
-                <div className="p-8 text-center text-gray-400">
-                  <Sparkles className="h-8 w-8 mx-auto mb-3 opacity-50" />
-                  <p>No keywords yet.</p>
-                  <p className="text-xs mt-1">
-                    Click <strong>Generate AI Keywords</strong> to create SEO keywords from your content.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                  {keywords?.map((kw) => (
+          {/* Keywords Minimal Chip List */}
+          {kwLoading ? (
+            <div className="py-8 flex items-center justify-center text-sm text-gray-400">
+              <RefreshCw className="h-4 w-4 animate-spin mr-2" />
+              Loading keywords...
+            </div>
+          ) : !keywords || keywords.length === 0 ? (
+            <div className="py-10 px-4 text-center rounded-xl border border-dashed border-gray-200 bg-gray-50/50 text-gray-400">
+              <Sparkles className="h-6 w-6 mx-auto mb-2 opacity-50" />
+              <p className="text-sm text-gray-500">No keywords yet.</p>
+              <p className="text-xs mt-1">
+                Add one above or click <strong>Generate AI Keywords</strong>.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {/* Bulk Selection Bar */}
+              <div className="flex items-center justify-between text-xs text-gray-500 px-1">
+                <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={keywords.length > 0 && selectedKeywordIds.size === keywords.length}
+                    onChange={toggleSelectAll}
+                    className="w-3.5 h-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                  />
+                  <span>
+                    Select all ({selectedKeywordIds.size}/{keywords.length})
+                  </span>
+                </label>
+                {selectedKeywordIds.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteSelected}
+                    className="inline-flex items-center gap-1 font-medium text-red-600 hover:text-red-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete selected ({selectedKeywordIds.size})
+                  </button>
+                )}
+              </div>
+
+              {/* Clean Wrapping Word Pills */}
+              <div className="flex flex-wrap gap-2">
+                {keywords.map((kw) => {
+                  const isSelected = selectedKeywordIds.has(kw.id)
+                  const metaParts = [
+                    formatLabel(kw.source),
+                    formatLabel(kw.platform),
+                    kw.search_volume ? `SV: ${kw.search_volume}` : null,
+                    kw.difficulty ? `KD: ${kw.difficulty}` : null,
+                  ].filter(Boolean)
+
+                  return (
                     <div
                       key={kw.id}
-                      className="p-3 rounded-lg border border-gray-200 bg-white flex items-center justify-between"
+                      onClick={() => toggleKeywordSelection(kw.id)}
+                      className={clsx(
+                        'group inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-sm transition-all cursor-pointer select-none',
+                        isSelected
+                          ? 'border border-primary-600 bg-primary-50 text-primary-900 ring-1 ring-primary-500/40'
+                          : 'border-gray-200 bg-white text-gray-800 hover:border-gray-300 hover:shadow-sm'
+                      )}
                     >
-                      <div className="flex-1 min-w-0">
-                        <span className="text-sm font-medium text-gray-900 truncate block" title={kw.keyword}>
-                          {kw.keyword}
-                        </span>
-                        <div className="flex items-center gap-1 mt-1">
-                          <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">
-                            {kw.source}
-                          </span>
-                          <span className="text-xs px-1.5 py-0.5 rounded bg-primary-50 text-primary-700 border border-primary-100">
-                            {kw.platform}
-                          </span>
-                          {kw.search_volume && (
-                            <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">
-                              SV: {kw.search_volume}
-                            </span>
-                          )}
-                          {kw.difficulty && (
-                            <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">
-                              KD: {kw.difficulty}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 ml-2">
-                        <button
-                          onClick={() => handleCopyKeyword(kw.keyword)}
-                          className="text-gray-400 hover:text-primary-600 p-1"
-                          title="Copy"
-                        >
-                          <Copy className="h-3 w-3" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteKeyword(kw.id)}
-                          className="text-gray-400 hover:text-red-600 p-1"
-                          title="Delete"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
 
-            {/* Generate AI Keywords Button */}
-            <div className="flex justify-end">
-              <button
-                onClick={() => setGenModalOpen(true)}
-                className="btn-primary py-2.5 px-6"
-                disabled={generating}
-              >
-                {generating ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 animate-spin mr-2" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-4 w-4 mr-2" />
-                    Generate AI Keywords
-                  </>
-                )}
-              </button>
+                      {kw.source === 'ai_generated' && (
+                        <span title={metaParts.join(' · ')} className="text-primary-500 flex items-center">
+                          <Sparkles className="h-3 w-3" />
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); handleCopyKeyword(kw.keyword); }}
+                        title={`Click to copy • ${metaParts.join(' · ')}`}
+                        className="font-medium text-left hover:text-primary-600 transition-colors cursor-pointer"
+                      >
+                        {kw.keyword}
+                      </button>
+
+                      <span className="text-[11px] text-gray-400 hidden sm:inline">
+                        {[
+                          formatLabel(kw.platform),
+                          kw.search_volume ? `SV ${kw.search_volume}` : '',
+                          kw.difficulty ? `KD ${kw.difficulty}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); handleCopyKeyword(kw.keyword); }}
+                        className="p-0.5 rounded-full text-gray-300 hover:text-primary-600 hover:bg-gray-100 opacity-0 group-hover:opacity-100 transition-all"
+                        title="Copy keyword"
+                        aria-label={`Copy ${kw.keyword}`}
+                      >
+                        <Copy className="h-3 w-3" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); handleDeleteKeyword(kw.id); }}
+                        className="p-0.5 rounded-full text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                        title="Delete keyword"
+                        aria-label={`Delete ${kw.keyword}`}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 
@@ -415,6 +576,24 @@ export function SeoContentDetailPage() {
                   placeholder="Paste any additional source text or competitor notes..."
                   className="input"
                 />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Number of Keywords
+                </label>
+                <input
+                  type="number"
+                  value={genNumKeywords === 0 ? '' : genNumKeywords}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value)
+                    setGenNumKeywords(Number.isNaN(v) || v < 0 ? 0 : Math.min(v, 100))
+                  }}
+                  max={100}
+                  placeholder="0"
+                  className="input w-24"
+                />
+                <p className="mt-1 text-xs text-gray-500">How many SEO keywords to generate (1–100).</p>
               </div>
 
               <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
