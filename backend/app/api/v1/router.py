@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import auth, jobs, logs, review, publish, library, brand, health, legal, beta, crm, seo
+from app.api.v1.endpoints import auth, jobs, logs, review, publish, library, brand, health, legal, beta, crm, seo, calendar
 
 api_router = APIRouter()
 
@@ -38,3 +38,6 @@ api_router.include_router(crm.router, prefix="/crm", tags=["CRM"])
 
 # SEO Keywords
 api_router.include_router(seo.router, prefix="/seo", tags=["SEO"])
+
+# Calendar (Google + Gujarati/Hindi Panchang)
+api_router.include_router(calendar.router, prefix="/calendar", tags=["Calendar"])

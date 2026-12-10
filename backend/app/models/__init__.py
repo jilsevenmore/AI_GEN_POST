@@ -11,6 +11,7 @@ from app.models.quota import Quota
 from app.models.beta import BetaUser, BetaFeedback, OnboardingStep, BetaMetrics
 from app.models.crm import CrmConnection, CrmLead, SwevenConnection, SwevenWebhookDelivery
 from app.models.seo_keyword import SEOKeyword
+from app.models.calendar import UserCalendarConnection, CalendarEvent
 
 __all__ = [
     "Company",
@@ -31,4 +32,6 @@ __all__ = [
     "SwevenConnection",
     "SwevenWebhookDelivery",
     "SEOKeyword",
+    "UserCalendarConnection",
+    "CalendarEvent",
 ]

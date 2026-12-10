@@ -12,6 +12,8 @@ import type {
   QuotaResponse,
   SEOKeywordResponse, SEOKeywordCreate, SEOKeywordUpdate,
   SEOKeywordGenerateRequest, SEOKeywordGenerateResponse, SEOContentListItem,
+  CalendarSource, CalendarEventType, GoogleAuthUrlResponse,
+  CalendarEventListResponse, CalendarSyncResponse,
 } from './types'
 
 // Auth
@@ -153,6 +155,24 @@ export const betaApi = {
   // Metrics
   getMetrics: (days?: number) => api.get('/beta/metrics', { params: { days } }),
   getDashboard: () => api.get('/beta/dashboard'),
+}
+
+// Calendar
+export const calendarApi = {
+  getGoogleAuthUrl: () => api.get<GoogleAuthUrlResponse>('/calendar/google/auth-url'),
+  listEvents: (params?: {
+    source?: CalendarSource
+    event_type?: CalendarEventType
+    start_date?: string
+    end_date?: string
+    page?: number
+    page_size?: number
+  }) => api.get<CalendarEventListResponse>('/calendar/events', { params }),
+  syncGoogle: (days_ahead?: number) =>
+    api.post<CalendarSyncResponse>('/calendar/sync/google', {}, { params: { days_ahead } }),
+  syncIndian: (months?: number, sources?: string[]) =>
+    api.post<CalendarSyncResponse>('/calendar/sync/indian', {}, { params: { months, sources } }),
+  listConnections: () => api.get<{ id: string; provider: string; calendar_id: string; is_active: boolean; synced_at?: string; created_at: string }[]>('/calendar/connections'),
 }
 
 // SEO

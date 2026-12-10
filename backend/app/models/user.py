@@ -34,6 +34,12 @@ class User(Base):
     # Relationships
     company: Mapped["Company"] = relationship(back_populates="users")
     jobs: Mapped[list["Job"]] = relationship(back_populates="user", foreign_keys="Job.user_id")
+    calendar_connections: Mapped[list["UserCalendarConnection"]] = relationship(
+        back_populates="user"
+    )
+    calendar_events: Mapped[list["CalendarEvent"]] = relationship(
+        back_populates="user"
+    )
 
     def __repr__(self) -> str:
         return f"<User(id={self.id}, email={self.email}, company_id={self.company_id})>"

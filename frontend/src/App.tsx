@@ -14,6 +14,7 @@ import { SettingsPage } from './pages/SettingsPage'
 import { CrmPage } from './pages/CrmPage'
 import { LegalPage } from './pages/LegalPage'
 import { OnboardingPage } from './pages/OnboardingPage'
+import { CalendarPage } from './pages/CalendarPage'
 import { BetaDashboardPage } from './pages/BetaDashboardPage'
 import { BufferCallbackPage } from './pages/BufferCallbackPage'
 import { GoogleCallbackPage } from './pages/GoogleCallbackPage'
@@ -99,6 +100,7 @@ export default function App() {
           <Route path="review/:jobId" element={<ReviewPage />} />
           <Route path="library" element={<LibraryPage />} />
           <Route path="brand" element={<BrandKitPage />} />
+          <Route path="calendar" element={<CalendarPage />} />
           <Route path="crm" element={<CrmPage />} />
           <Route path="publish/:contentId" element={<PublishPage />} />
           <Route path="settings" element={<SettingsPage />} />

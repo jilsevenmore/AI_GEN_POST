@@ -429,6 +429,50 @@ export interface BetaDashboardResponse {
 }
 
 
+// Calendar Types
+export type CalendarSource = 'google' | 'gujarati' | 'hindi' | 'international'
+export type CalendarEventType = 'festival' | 'birthday' | 'meeting' | 'reminder'
+
+export interface CalendarEventBase {
+  source: CalendarSource
+  source_event_id?: string
+  title: string
+  description?: string
+  start_date: string
+  end_date?: string
+  start_time?: string
+  end_time?: string
+  is_all_day: boolean
+  tithi?: string
+  festival_name?: string
+  event_type: CalendarEventType
+  location?: string
+  metadata_: Record<string, any>
+}
+
+export interface CalendarEventResponse extends CalendarEventBase, IDMixin, TimestampMixin {
+  user_id: UUID
+  connection_id?: UUID
+}
+
+export interface CalendarEventListResponse {
+  events: CalendarEventResponse[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export interface GoogleAuthUrlResponse {
+  auth_url: string
+  state: string
+}
+
+export interface CalendarSyncResponse {
+  source: string
+  synced_count: number
+  message: string
+}
+
 // SEO Types
 export interface SEOKeywordBase {
   keyword: string
