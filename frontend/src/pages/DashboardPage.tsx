@@ -1,13 +1,31 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Plus, FileText, Image, Clock, CheckCircle, AlertCircle, RefreshCw, Palette, TrendingUp, Layers, Send } from 'lucide-react'
-import { useJobPolling, useJobsList, useJobActions } from '../hooks/useJobs'
-import type { JobResponse, JobStatus } from '../api/types'
-import { formatDistanceToNow } from 'date-fns'
+import { useState, useMemo } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import {
+  Plus,
+  FileText,
+  Image,
+  Clock,
+  CheckCircle,
+  AlertCircle,
+  RefreshCw,
+  Palette,
+  TrendingUp,
+  Layers,
+  Send,
+  Sparkles,
+  Calendar,
+  ArrowRight,
+  Users,
+  BarChart3,
+} from 'lucide-react'
+import { useJobPolling, useJobsList } from '../hooks/useJobs'
+import type { JobStatus } from '../api/types'
+import { format, formatDistanceToNow } from 'date-fns'
 import clsx from 'clsx'
 import { SEO } from '../components/SEO'
 import { TableRowSkeleton, JobCardSkeleton, QuickActionSkeleton } from '../components/Skeleton'
 import { useAuth } from '../hooks/useAuth'
+import { DashboardCalendarWidget } from '../components/DashboardCalendarWidget'
 
 const statusConfig: Record<JobStatus, { label: string; icon: React.ComponentType<{ className?: string }>; color: string }> = {
   pending: { label: 'Queued', icon: Clock, color: 'gray' },
@@ -26,17 +44,19 @@ const statusConfig: Record<JobStatus, { label: string; icon: React.ComponentType
 
 const statusColors: Record<string, string> = {
   gray: 'bg-gray-100 text-gray-700',
-  blue: 'bg-blue-100 text-blue-700',
-  purple: 'bg-purple-100 text-purple-700',
-  yellow: 'bg-amber-100 text-amber-700',
-  green: 'bg-emerald-100 text-emerald-700',
-  red: 'bg-red-100 text-red-700',
+  blue: 'bg-blue-50 text-blue-700 border border-blue-100',
+  purple: 'bg-purple-50 text-purple-700 border border-purple-100',
+  yellow: 'bg-amber-50 text-amber-700 border border-amber-100',
+  green: 'bg-emerald-50 text-emerald-700 border border-emerald-100',
+  red: 'bg-red-50 text-red-700 border border-red-100',
 }
 
 const ACTIVE_STATUSES: JobStatus[] = [
   'pending', 'expanding_prompt', 'writing_text',
   'generating_image', 'safety_check', 'adapting', 'regenerating',
 ]
+
+type JobFilter = 'all' | 'review' | 'active' | 'published' | 'failed'
 
 function getGreeting() {
   const h = new Date().getHours()
@@ -47,28 +67,76 @@ function getGreeting() {
 
 export function DashboardPage() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [page, setPage] = useState(1)
+  const [jobFilter, setJobFilter] = useState<JobFilter>('all')
   const { jobs, total, isLoading, error, refetch } = useJobsList({ page, page_size: 10 })
-  const { cancelJob } = useJobActions()
 
   const activeJob = jobs.find((j) => ACTIVE_STATUSES.includes(j.status))
   const { job: polledJob } = useJobPolling(activeJob?.id || null, !!activeJob)
 
-  const displayJobs = jobs.map((job) => {
-    if (polledJob && polledJob.id === job.id) return polledJob
-    return job
-  })
+  const displayJobs = useMemo(
+    () =>
+      jobs.map((job) => {
+        if (polledJob && polledJob.id === job.id) return polledJob
+        return job
+      }),
+    [jobs, polledJob]
+  )
+
+  const filteredJobs = useMemo(() => {
+    if (jobFilter === 'all') return displayJobs
+    if (jobFilter === 'review') return displayJobs.filter((j) => j.status === 'awaiting_review')
+    if (jobFilter === 'active') return displayJobs.filter((j) => ACTIVE_STATUSES.includes(j.status))
+    if (jobFilter === 'published') return displayJobs.filter((j) => ['approved', 'published'].includes(j.status))
+    if (jobFilter === 'failed') return displayJobs.filter((j) => j.status === 'failed')
+    return displayJobs
+  }, [displayJobs, jobFilter])
 
   const getStatusConfig = (status: JobStatus) => statusConfig[status] || statusConfig.pending
 
   // Stats derived from loaded jobs
-  const approvedCount = jobs.filter(j => ['approved', 'published'].includes(j.status)).length
-  const publishedCount = jobs.filter(j => j.status === 'published').length
-  const reviewCount = jobs.filter(j => j.status === 'awaiting_review').length
+  const approvedCount = displayJobs.filter((j) => ['approved', 'published'].includes(j.status)).length
+  const publishedCount = displayJobs.filter((j) => j.status === 'published').length
+  const reviewCount = displayJobs.filter((j) => j.status === 'awaiting_review').length
+  const firstReviewJob = displayJobs.find((j) => j.status === 'awaiting_review')
 
   const totalPages = Math.ceil(total / 10)
-
   const firstName = user?.email?.split('@')[0] ?? 'there'
+
+  // Calendar event selected for post generation
+  const [activeCalendarEvent, setActiveCalendarEvent] = useState<{
+    id: string
+    title: string
+    festival_name?: string | null
+    tithi?: string | null
+    start_date: string
+    description?: string | null
+  } | null>(null)
+
+  const handleGeneratePostFromCalendar = (event: {
+    id: string
+    title: string
+    festival_name?: string | null
+    tithi?: string | null
+    start_date: string
+    description?: string | null
+  }) => {
+    setActiveCalendarEvent(event)
+    const context = [
+      `Occasion: ${event.title}`,
+      event.festival_name ? `Festival: ${event.festival_name}` : null,
+      event.tithi ? `Tithi: ${event.tithi}` : null,
+      `Date: ${event.start_date}`,
+      event.description ? `Context: ${event.description}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n')
+
+    navigate(`/create/post`, {
+      state: { sourceContext: context, sourceEventId: event.id, sourceEventTitle: event.title },
+    })
+  }
 
   if (error) {
     return (
@@ -86,21 +154,31 @@ export function DashboardPage() {
       <SEO title="Dashboard" description="Manage your AI-generated content." path="/dashboard" />
 
       {/* ── Header with greeting ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-primary-50 text-primary-700 text-xs font-medium mb-2 border border-primary-100">
+            <Calendar className="h-3.5 w-3.5" />
+            {format(new Date(), 'EEEE, MMM d, yyyy')}
+          </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
-            {getGreeting()}, {firstName} 👋
+            {getGreeting()}, {firstName}
           </h1>
-          <p className="text-gray-500 text-sm mt-1">Here's what's happening with your content today.</p>
+          <p className="text-gray-500 text-sm mt-1">
+            Here&apos;s an overview of your content pipeline and upcoming calendar occasions.
+          </p>
         </div>
-        <div className="flex gap-3">
-          <Link to="/create/post" className="btn-primary">
-            <Plus className="h-4 w-4 mr-2" />
-            Create Post
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link to="/calendar" className="btn-secondary gap-2">
+            <Calendar className="h-4 w-4 text-gray-500" />
+            Calendar
           </Link>
-          <Link to="/create/blog" className="btn-secondary">
-            <FileText className="h-4 w-4 mr-2" />
+          <Link to="/create/blog" className="btn-secondary gap-2">
+            <FileText className="h-4 w-4 text-gray-500" />
             Write Blog
+          </Link>
+          <Link to="/create/post" className="btn-primary gap-2">
+            <Plus className="h-4 w-4" />
+            Create Post
           </Link>
         </div>
       </div>
@@ -118,18 +196,21 @@ export function DashboardPage() {
       ) : (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            { label: 'Total Generations', value: total, icon: Layers, color: 'text-primary-600', bg: 'bg-primary-50' },
-            { label: 'Approved', value: approvedCount, icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-            { label: 'Published', value: publishedCount, icon: TrendingUp, color: 'text-blue-600', bg: 'bg-blue-50' },
-            { label: 'Needs Review', value: reviewCount, icon: AlertCircle, color: 'text-amber-600', bg: 'bg-amber-50' },
-          ].map(({ label, value, icon: Icon, color, bg }) => (
-            <div key={label} className="card p-5 flex items-center gap-4">
-              <div className={clsx('w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0', bg)}>
+            { label: 'Total Generations', value: total, sub: 'All time', icon: Layers, color: 'text-primary-600', bg: 'bg-primary-50 ring-primary-100' },
+            { label: 'Approved', value: approvedCount, sub: 'Recent batch', icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50 ring-emerald-100' },
+            { label: 'Published', value: publishedCount, sub: 'Live content', icon: TrendingUp, color: 'text-blue-600', bg: 'bg-blue-50 ring-blue-100' },
+            { label: 'Needs Review', value: reviewCount, sub: 'Awaiting action', icon: AlertCircle, color: 'text-amber-600', bg: 'bg-amber-50 ring-amber-100' },
+          ].map(({ label, value, sub, icon: Icon, color, bg }) => (
+            <div key={label} className="card p-5 flex items-center gap-4 hover:border-gray-200 transition-colors">
+              <div className={clsx('w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 ring-1', bg)}>
                 <Icon className={clsx('h-5 w-5', color)} />
               </div>
-              <div>
-                <p className="text-xs text-gray-500 font-medium">{label}</p>
-                <p className="text-2xl font-bold text-gray-900">{value}</p>
+              <div className="min-w-0">
+                <p className="text-xs text-gray-500 font-medium truncate">{label}</p>
+                <div className="flex items-baseline gap-2">
+                  <p className="text-2xl font-bold text-gray-900">{value}</p>
+                  <span className="text-[11px] text-gray-400 hidden sm:inline">{sub}</span>
+                </div>
               </div>
             </div>
           ))}
@@ -143,57 +224,196 @@ export function DashboardPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Link to="/create/post" className="card-hover p-6 group block">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center mb-4 text-white shadow-md group-hover:scale-110 transition-transform duration-200">
-              <Plus className="h-6 w-6" />
-            </div>
-            <h3 className="font-semibold text-gray-900">Create Social Post</h3>
-            <p className="mt-1.5 text-xs text-gray-500 leading-relaxed">Generate posts for Instagram, Facebook & LinkedIn</p>
-          </Link>
-          <Link to="/create/blog" className="card-hover p-6 group block">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center mb-4 text-white shadow-md group-hover:scale-110 transition-transform duration-200">
-              <FileText className="h-6 w-6" />
-            </div>
-            <h3 className="font-semibold text-gray-900">Write Blog Post</h3>
-            <p className="mt-1.5 text-xs text-gray-500 leading-relaxed">Create long-form blog content with matching images</p>
-          </Link>
-          <Link to="/library" className="card-hover p-6 group block">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-violet-700 flex items-center justify-center mb-4 text-white shadow-md group-hover:scale-110 transition-transform duration-200">
-              <Image className="h-6 w-6" />
-            </div>
-            <h3 className="font-semibold text-gray-900">Image Library</h3>
-            <p className="mt-1.5 text-xs text-gray-500 leading-relaxed">Browse and reuse approved image assets</p>
-          </Link>
-          <Link to="/brand" className="card-hover p-6 group block">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center mb-4 text-white shadow-md group-hover:scale-110 transition-transform duration-200">
-              <Palette className="h-6 w-6" />
-            </div>
-            <h3 className="font-semibold text-gray-900">Brand Kit</h3>
-            <p className="mt-1.5 text-xs text-gray-500 leading-relaxed">Manage identity, colors, tone & OpenAI mode</p>
-          </Link>
+          {[
+            {
+              to: '/create/post',
+              title: 'Create Social Post',
+              desc: 'Generate posts for Instagram, Facebook & LinkedIn',
+              icon: Plus,
+              gradient: 'from-primary-500 to-primary-700',
+            },
+            {
+              to: '/create/blog',
+              title: 'Write Blog Post',
+              desc: 'Create long-form blog content with matching images',
+              icon: FileText,
+              gradient: 'from-blue-500 to-indigo-600',
+            },
+            {
+              to: '/library',
+              title: 'Image Library',
+              desc: 'Browse and reuse approved image assets',
+              icon: Image,
+              gradient: 'from-purple-500 to-violet-700',
+            },
+            {
+              to: '/brand',
+              title: 'Brand Kit',
+              desc: 'Manage identity, colors, tone & AI mode',
+              icon: Palette,
+              gradient: 'from-emerald-500 to-teal-600',
+            },
+          ].map((action) => (
+            <Link key={action.to} to={action.to} className="card-hover p-5 group block relative">
+              <div className="flex items-start justify-between">
+                <div className={clsx(
+                  'w-11 h-11 rounded-2xl bg-gradient-to-br flex items-center justify-center mb-4 text-white shadow-sm group-hover:scale-105 transition-transform duration-200',
+                  action.gradient
+                )}>
+                  <action.icon className="h-5 w-5" />
+                </div>
+                <ArrowRight className="h-4 w-4 text-gray-300 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
+              </div>
+              <h3 className="font-semibold text-gray-900 text-sm">{action.title}</h3>
+              <p className="mt-1 text-xs text-gray-500 leading-relaxed">{action.desc}</p>
+            </Link>
+          ))}
         </div>
       )}
 
+      {/* ── Calendar & Pipeline Bento Row ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+        <div className="lg:col-span-2">
+          <DashboardCalendarWidget onGeneratePost={handleGeneratePostFromCalendar} />
+        </div>
+
+        {/* Right column: Pipeline Spotlight + Workspace Tools */}
+        <div className="lg:col-span-1 flex flex-col gap-6">
+          {/* Active / Review Spotlight */}
+          <div className="card p-5 flex-1 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-base font-semibold text-gray-900">Content Queue</h2>
+                <span className="badge badge-primary">Live</span>
+              </div>
+
+              {activeJob ? (
+                <div className="p-3.5 rounded-xl bg-primary-50/70 border border-primary-100 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-primary-700 flex items-center gap-1.5">
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                      {getStatusConfig(activeJob.status).label}
+                    </span>
+                    <span className="text-xs font-bold text-primary-700">{activeJob.progress}%</span>
+                  </div>
+                  <p className="text-sm font-medium text-gray-900 truncate">{activeJob.title}</p>
+                  <div className="h-1.5 bg-white rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-primary-600 rounded-full transition-all duration-500"
+                      style={{ width: `${activeJob.progress}%` }}
+                    />
+                  </div>
+                </div>
+              ) : firstReviewJob ? (
+                <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
+                      <CheckCircle className="h-3.5 w-3.5" />
+                      {reviewCount} ready for review
+                    </span>
+                  </div>
+                  <p className="text-sm font-medium text-gray-900 truncate">{firstReviewJob.title}</p>
+                  <Link
+                    to={`/review/${firstReviewJob.id}`}
+                    className="btn-primary w-full text-xs py-2 gap-1.5"
+                  >
+                    Review &amp; Publish
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              ) : (
+                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 text-center">
+                  <Sparkles className="h-5 w-5 text-primary-500 mx-auto mb-1.5" />
+                  <p className="text-xs font-medium text-gray-700">All caught up!</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">No pending reviews or active jobs.</p>
+                </div>
+              )}
+            </div>
+
+            {/* Workspace shortcuts */}
+            <div className="mt-5 pt-4 border-t border-gray-100 space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-2">
+                Workspace Tools
+              </p>
+              <Link
+                to="/seo"
+                className="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-50 transition-colors group"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                    <BarChart3 className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-gray-800">SEO Keywords</p>
+                    <p className="text-[11px] text-gray-400">Optimize search visibility</p>
+                  </div>
+                </div>
+                <ArrowRight className="h-3.5 w-3.5 text-gray-300 group-hover:text-gray-600" />
+              </Link>
+              <Link
+                to="/crm"
+                className="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-50 transition-colors group"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                    <Users className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-gray-800">CRM Sync</p>
+                    <p className="text-[11px] text-gray-400">Leads &amp; campaign contacts</p>
+                  </div>
+                </div>
+                <ArrowRight className="h-3.5 w-3.5 text-gray-300 group-hover:text-gray-600" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* ── Recent Jobs ── */}
       <div className="card">
-        <div className="px-6 py-5 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="px-6 py-5 border-b border-gray-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">Recent Generations</h2>
-            <p className="text-sm text-gray-400 mt-0.5">{total} jobs total</p>
+            <p className="text-xs text-gray-400 mt-0.5">{total} jobs total</p>
           </div>
-          <button onClick={() => refetch()} className="btn-secondary text-sm self-start sm:self-auto">
-            <RefreshCw className="h-4 w-4 mr-2" />
-            Refresh
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl bg-gray-100 p-1">
+              {(
+                [
+                  { key: 'all', label: 'All' },
+                  { key: 'review', label: 'Review' },
+                  { key: 'active', label: 'In Progress' },
+                  { key: 'published', label: 'Published' },
+                  { key: 'failed', label: 'Failed' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.key}
+                  onClick={() => setJobFilter(tab.key)}
+                  className={clsx(
+                    'px-2.5 py-1 rounded-lg text-xs font-medium transition-all',
+                    jobFilter === tab.key
+                      ? 'bg-white text-gray-900 shadow-sm'
+                      : 'text-gray-500 hover:text-gray-800'
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <button onClick={() => refetch()} className="btn-secondary text-xs px-3 py-2 gap-1.5">
+              <RefreshCw className="h-3.5 w-3.5" />
+              Refresh
+            </button>
+          </div>
         </div>
 
         {isLoading ? (
           <>
-            {/* Mobile skeleton */}
             <div className="sm:hidden divide-y divide-gray-50 p-4 space-y-3">
               {[...Array(3)].map((_, i) => <JobCardSkeleton key={i} />)}
             </div>
-            {/* Desktop skeleton */}
             <div className="hidden sm:block overflow-x-auto">
               <table className="w-full">
                 <tbody className="divide-y divide-gray-50">
@@ -202,26 +422,38 @@ export function DashboardPage() {
               </table>
             </div>
           </>
-        ) : displayJobs.length === 0 ? (
-          <div className="p-16 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-100 to-purple-100 flex items-center justify-center mx-auto mb-4">
-              <Plus className="h-8 w-8 text-primary-500" />
+        ) : filteredJobs.length === 0 ? (
+          <div className="p-14 text-center">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary-100 to-purple-100 flex items-center justify-center mx-auto mb-4">
+              <Plus className="h-7 w-7 text-primary-600" />
             </div>
-            <h3 className="text-lg font-semibold text-gray-900">Ready to create?</h3>
-            <p className="mt-2 text-gray-500 text-sm max-w-xs mx-auto">Generate your first AI post or blog — it only takes a minute.</p>
-            <div className="mt-6 flex justify-center gap-3">
-              <Link to="/create/post" className="btn-primary">
-                <Plus className="h-4 w-4 mr-2" />
-                Create Post
-              </Link>
-              <Link to="/create/blog" className="btn-secondary">Write Blog</Link>
-            </div>
+            <h3 className="text-base font-semibold text-gray-900">
+              {jobFilter === 'all' ? 'Ready to create?' : 'No matching generations'}
+            </h3>
+            <p className="mt-1.5 text-gray-500 text-sm max-w-xs mx-auto">
+              {jobFilter === 'all'
+                ? 'Generate your first AI post or blog — it only takes a minute.'
+                : 'Try switching the filter tab above or create a new post.'}
+            </p>
+            {jobFilter === 'all' ? (
+              <div className="mt-5 flex justify-center gap-3">
+                <Link to="/create/post" className="btn-primary text-xs">
+                  <Plus className="h-4 w-4 mr-1.5" />
+                  Create Post
+                </Link>
+                <Link to="/create/blog" className="btn-secondary text-xs">Write Blog</Link>
+              </div>
+            ) : (
+              <button onClick={() => setJobFilter('all')} className="mt-4 btn-secondary text-xs">
+                Show all jobs
+              </button>
+            )}
           </div>
         ) : (
           <>
             {/* ── Mobile: card list ── */}
-            <div className="sm:hidden divide-y divide-gray-50">
-              {displayJobs.map((job) => {
+            <div className="sm:hidden divide-y divide-gray-100">
+              {filteredJobs.map((job) => {
                 const config = getStatusConfig(job.status)
                 const Icon = config.icon
                 const isActive = ACTIVE_STATUSES.includes(job.status)
@@ -238,7 +470,7 @@ export function DashboardPage() {
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className={clsx('badge', statusColors[config.color])}>
-                        <Icon className="h-3 w-3" />
+                        <Icon className={clsx('h-3 w-3', isActive && 'animate-spin')} />
                         {config.label}
                       </span>
                       <span className="text-xs text-gray-400">
@@ -247,7 +479,10 @@ export function DashboardPage() {
                     </div>
                     <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
                       <div
-                        className={clsx('h-full rounded-full', isActive ? 'bg-gradient-to-r from-primary-500 to-primary-600 animate-pulse' : 'bg-gradient-to-r from-primary-500 to-primary-600')}
+                        className={clsx(
+                          'h-full rounded-full bg-gradient-to-r from-primary-500 to-primary-600',
+                          isActive && 'animate-pulse'
+                        )}
                         style={{ width: `${job.progress}%` }}
                       />
                     </div>
@@ -272,63 +507,21 @@ export function DashboardPage() {
               })}
             </div>
 
-            {/* ── Pagination (mobile) ── */}
-            {totalPages > 1 && (
-              <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between">
-                <span className="text-sm text-gray-500">
-                  Page {page} of {totalPages}
-                </span>
-                <div className="flex gap-1 items-center">
-                  <button
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page === 1}
-                    className="btn-secondary text-sm"
-                  >
-                    Previous
-                  </button>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => setPage(p)}
-                      disabled={page === p}
-                      className={clsx(
-                        'text-sm px-3 py-1 rounded-md border transition-colors',
-                        page === p
-                          ? 'bg-primary-600 text-white border-primary-600'
-                          : 'border-gray-300 text-gray-700 hover:bg-gray-100'
-                      )}
-                    >
-                      {p}
-                    </button>
-                  ))}
-                  <button
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page === totalPages}
-                    className="btn-secondary text-sm"
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* ── Desktop: table ── */}
-
             {/* ── Desktop: table ── */}
             <div className="hidden sm:block overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className="bg-gray-50/60 border-b border-gray-100">
-                    <th className="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Title</th>
-                    <th className="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Type</th>
-                    <th className="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
-                    <th className="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Progress</th>
-                    <th className="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Updated</th>
-                    <th className="px-6 py-3.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
+                  <tr className="bg-gray-50/80 border-b border-gray-100">
+                    <th className="px-6 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Title</th>
+                    <th className="px-6 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Type</th>
+                    <th className="px-6 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Status</th>
+                    <th className="px-6 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Progress</th>
+                    <th className="px-6 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Updated</th>
+                    <th className="px-6 py-3 text-right text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {displayJobs.map((job) => {
+                <tbody className="divide-y divide-gray-100">
+                  {filteredJobs.map((job) => {
                     const config = getStatusConfig(job.status)
                     const Icon = config.icon
                     const isActive = ACTIVE_STATUSES.includes(job.status)
@@ -347,22 +540,25 @@ export function DashboardPage() {
                         </td>
                         <td className="px-6 py-4">
                           <span className={clsx('badge', statusColors[config.color])}>
-                            <Icon className="h-3 w-3" />
+                            <Icon className={clsx('h-3 w-3', isActive && 'animate-spin')} />
                             {config.label}
                           </span>
                         </td>
                         <td className="px-6 py-4">
-                          <div className="w-28">
-                            <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                          <div className="w-28 flex items-center gap-2">
+                            <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
                               <div
-                                className={clsx('h-full rounded-full transition-all duration-500', isActive ? 'bg-gradient-to-r from-primary-500 to-primary-600 animate-pulse' : 'bg-gradient-to-r from-primary-500 to-primary-600')}
+                                className={clsx(
+                                  'h-full rounded-full transition-all duration-500 bg-gradient-to-r from-primary-500 to-primary-600',
+                                  isActive && 'animate-pulse'
+                                )}
                                 style={{ width: `${job.progress}%` }}
                               />
                             </div>
-                            <p className="mt-1 text-xs text-gray-400 text-right">{job.progress}%</p>
+                            <span className="text-xs text-gray-400 w-8 text-right">{job.progress}%</span>
                           </div>
                         </td>
-                        <td className="px-6 py-4 text-sm text-gray-500 whitespace-nowrap">
+                        <td className="px-6 py-4 text-xs text-gray-500 whitespace-nowrap">
                           {formatDistanceToNow(new Date(job.updated_at), { addSuffix: true })}
                         </td>
                         <td className="px-6 py-4 text-right">
@@ -387,17 +583,17 @@ export function DashboardPage() {
               </table>
             </div>
 
-            {/* ── Pagination (desktop) ── */}
+            {/* ── Pagination (single shared block) ── */}
             {totalPages > 1 && (
-              <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between">
-                <span className="text-sm text-gray-500">
+              <div className="px-6 py-3.5 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <span className="text-xs text-gray-500">
                   Page {page} of {totalPages}
                 </span>
-                <div className="flex gap-1 items-center">
+                <div className="flex gap-1.5 items-center flex-wrap">
                   <button
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page === 1}
-                    className="btn-secondary text-sm"
+                    className="btn-secondary text-xs px-3 py-1.5"
                   >
                     Previous
                   </button>
@@ -407,10 +603,10 @@ export function DashboardPage() {
                       onClick={() => setPage(p)}
                       disabled={page === p}
                       className={clsx(
-                        'text-sm px-3 py-1 rounded-md border transition-colors',
+                        'text-xs px-2.5 py-1.5 rounded-lg border transition-colors',
                         page === p
-                          ? 'bg-primary-600 text-white border-primary-600'
-                          : 'border-gray-300 text-gray-700 hover:bg-gray-100'
+                          ? 'bg-primary-600 text-white border-primary-600 font-semibold'
+                          : 'border-gray-200 text-gray-700 hover:bg-gray-50'
                       )}
                     >
                       {p}
@@ -419,7 +615,7 @@ export function DashboardPage() {
                   <button
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={page === totalPages}
-                    className="btn-secondary text-sm"
+                    className="btn-secondary text-xs px-3 py-1.5"
                   >
                     Next
                   </button>
@@ -429,6 +625,25 @@ export function DashboardPage() {
           </>
         )}
       </div>
+
+      {/* ── Generate Post Context Banner ── */}
+      {activeCalendarEvent && (
+        <div className="card p-4 border-primary-100 bg-primary-50/70">
+          <div className="flex items-start gap-3">
+            <Sparkles className="h-5 w-5 text-primary-600 mt-0.5" />
+            <div>
+              <p className="text-sm font-medium text-gray-900">Generate post from this occasion:</p>
+              <p className="text-sm text-gray-600 mt-0.5">{activeCalendarEvent.title}</p>
+              {activeCalendarEvent.festival_name && (
+                <p className="text-xs text-primary-700 mt-1">
+                  Festival: {activeCalendarEvent.festival_name}
+                  {activeCalendarEvent.tithi ? ` • Tithi: ${activeCalendarEvent.tithi}` : ''}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

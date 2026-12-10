@@ -14,6 +14,7 @@ import {
   Info,
   Users,
   BarChart3,
+  Calendar,
 } from 'lucide-react'
 import { useState } from 'react'
 import clsx from 'clsx'
@@ -21,6 +22,7 @@ import { ToastProvider } from './Toast'
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { name: 'Calendar', href: '/calendar', icon: Calendar },
   { name: 'Create Post', href: '/create/post', icon: PlusCircle },
   { name: 'Write Blog', href: '/create/blog', icon: FileText },
   { name: 'Image Library', href: '/library', icon: Image },
@@ -136,7 +138,12 @@ export function Layout() {
         </aside>
 
         {/* Main content */}
-        <div className="lg:pl-64">
+        <div
+          className={clsx(
+            'lg:pl-64 flex flex-col',
+            location.pathname === '/calendar' ? 'h-screen overflow-hidden' : 'min-h-screen'
+          )}
+        >
           {/* Top bar */}
           <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-gray-200 shadow-sm">
             <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:px-10">
@@ -218,7 +225,12 @@ export function Layout() {
           {/* Page content — fade in on route change */}
           <main
             key={location.pathname}
-            className="px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-8 animate-fade-in-up"
+            className={clsx(
+              'animate-fade-in-up',
+              location.pathname === '/calendar'
+                ? 'flex-1 min-h-0 p-3 sm:p-4 flex flex-col overflow-hidden'
+                : 'px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-8'
+            )}
           >
             <Outlet />
           </main>

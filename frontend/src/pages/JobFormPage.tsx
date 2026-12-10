@@ -1,4 +1,4 @@
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -242,7 +242,12 @@ function ReferencePickerModal({
 export function JobFormPage() {
   const { type } = useParams<{ type: JobType }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const jobType = type || 'post'
+
+  // Pre-fill from calendar event context (navigated from CalendarPage)
+  const calendarContext = (location.state as { sourceContext?: string; sourceEventId?: string; sourceEventTitle?: string } | undefined) ?? {}
+  const [calendarContextApplied, setCalendarContextApplied] = useState(false)
 
   const {
     register,
@@ -264,6 +269,16 @@ export function JobFormPage() {
   const useReferences = watch('use_references')
   const generateImage = watch('generate_image')
   const { toast } = useToast()
+
+  // Apply calendar context to form defaults once
+  useEffect(() => {
+    if (calendarContextApplied || !calendarContext.sourceEventTitle) return
+    setValue('title', calendarContext.sourceEventTitle)
+    setValue('topic', calendarContext.sourceContext || calendarContext.sourceEventTitle)
+    setValue('tone', 'Friendly')
+    setCalendarContextApplied(true)
+  }, [calendarContext, calendarContextApplied, setValue])
+
   const [selectedReferenceIds, setSelectedReferenceIds] = useState<string[]>([])
   const [showReferencePicker, setShowReferencePicker] = useState(false)
   const [refSearchQuery, setRefSearchQuery] = useState('')

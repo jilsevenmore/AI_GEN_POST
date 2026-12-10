@@ -279,7 +279,7 @@ async def _generate_single_image(
         )
 
 
-async def _resolve_aspect_ratio_plan(
+def _resolve_aspect_ratio_plan(
     platforms: List[str],
     user_ratios: Optional[List[str]] = None,
     platform_aspect_ratios: Optional[Dict[str, str]] = None,
