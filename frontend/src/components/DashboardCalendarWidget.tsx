@@ -34,9 +34,9 @@ interface DashboardCalendarWidgetProps {
 
 export function DashboardCalendarWidget({ onGeneratePost }: DashboardCalendarWidgetProps) {
   const { user } = useAuth()
-  // Module adjustment (not smaller text): show the next 3 occasions here;
-  // the rest live under "View full calendar", keeping Recent Generations visible.
-  const { upcomingEvents, loading, error, refetch } = useDashboardCalendar(3)
+  // Show the next 5 occasions so the card fills its height (matched to the
+  // Content Queue column) instead of leaving blank space above the footer.
+  const { upcomingEvents, loading, error, refetch } = useDashboardCalendar(5)
   const firstName = user?.email?.split('@')[0] ?? 'there'
 
   return (
