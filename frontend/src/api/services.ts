@@ -3,7 +3,7 @@ import type {
   Token, UserRegister, UserLogin, UserResponse,
   ForgotPasswordRequest, ForgotPasswordResponse,
   ResetPasswordRequest, ResetPasswordResponse,
-  JobCreate, JobResponse, JobListResponse, JobStatus, SourceFileUploadResponse,
+  JobCreate, JobResponse, JobListResponse, JobStatus, SourceFileUploadResponse, SourceTextExtractionResponse,
   ContentResponse, ReviewResponse, RegenerateRequest, RegeneratePlatformTextRequest, ApproveRequest,
   ChannelConnection, PublishRequest, PublishAttemptResponse,
   BufferConnectResponse, BufferConnectRequest,
@@ -42,6 +42,13 @@ export const jobsApi = {
     const formData = new FormData()
     formData.append('file', file)
     return api.post<SourceFileUploadResponse>(`/jobs/${jobId}/source-files`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+  extractSourceText: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post<SourceTextExtractionResponse>('/jobs/extract-source-text', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
   },

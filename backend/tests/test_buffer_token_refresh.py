@@ -84,14 +84,20 @@ async def test_persist_refreshed_channel_tokens_executes_update_only_when_change
         refresh_token_encrypted="new_ref",
         token_expires_at=datetime.now(timezone.utc),
     )
+    # persist uses db.scalars() to find matching siblings, then db.execute() for the UPDATE
+    scalars_result = MagicMock()
+    scalars_result.all.return_value = [channel]
+    db.scalars = AsyncMock(return_value=scalars_result)
 
     # No-op when unchanged
     await persist_refreshed_channel_tokens(db, channel, "old_enc")
+    db.scalars.assert_not_awaited()
     db.execute.assert_not_awaited()
 
     # Executes update when changed
     channel.access_token_encrypted = "new_enc"
     await persist_refreshed_channel_tokens(db, channel, "old_enc")
+    db.scalars.assert_awaited_once()
     db.execute.assert_awaited_once()
 
 
@@ -140,6 +146,11 @@ async def test_publish_queue_process_job_persists_refreshed_tokens():
     session_1.get = AsyncMock(side_effect=[attempt, channel, content])
     session_2 = AsyncMock()
     session_2.get = AsyncMock(return_value=attempt)
+    # persist_refreshed_channel_tokens uses db.scalars() (matching siblings)
+    # followed by db.execute() (the UPDATE) on this second session
+    scalars_result = MagicMock()
+    scalars_result.all.return_value = [channel]
+    session_2.scalars = AsyncMock(return_value=scalars_result)
 
     sessions = [session_1, session_2]
 

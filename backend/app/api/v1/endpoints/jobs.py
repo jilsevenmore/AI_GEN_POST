@@ -21,6 +21,10 @@ from app.services.ai.nodes.generate_image import (
     filter_platform_aspect_ratios,
 )
 from app.services.ai.state import JobInput, BrandKitData
+from app.services.source_extractor import (
+    extract_text_from_source_file,
+    validate_source_upload,
+)
 
 router = APIRouter()
 
@@ -131,6 +135,30 @@ async def create_job(
     return JobResponse.model_validate(job)
 
 
+@router.post("/extract-source-text")
+async def extract_source_text(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    current_company = Depends(get_current_company),
+):
+    """Extract text from a source document before a job exists.
+
+    Lets the job creation form turn .pdf/.pptx/.docx uploads into text that
+    is sent as `source_context` when the job is created. Same extension,
+    MIME-type, and 5 MB validation as the post-creation source-file upload.
+    """
+    filename = file.filename or "source.txt"
+    validate_source_upload(filename, file.content_type)
+
+    contents = await file.read()
+    extracted_text = extract_text_from_source_file(filename, contents)
+    return {
+        "file_name": filename,
+        "size_bytes": len(contents),
+        "extracted_text": extracted_text,
+    }
+
+
 @router.post("/{job_id}/source-files", response_model=SourceFileUploadResponse, status_code=status.HTTP_201_CREATED)
 async def upload_source_file(
     job_id: UUID,
@@ -139,7 +167,7 @@ async def upload_source_file(
     current_company = Depends(get_current_company),
     db: AsyncSession = Depends(get_db),
 ):
-    """Upload a source document (.md / .txt) to a job.
+    """Upload a source document (.md, .txt, .csv, .pdf, .pptx, .docx) to a job.
 
     The file is stored (Cloudinary) and its text is extracted and saved on the job
     as generation context. The AI uses this context when writing the post/blog.
@@ -152,47 +180,14 @@ async def upload_source_file(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    # --- File validation ---
-    MAX_FILE_BYTES = 5 * 1024 * 1024  # 5 MB
-    ALLOWED_EXTENSIONS = {".md", ".markdown", ".txt"}
-    ALLOWED_MIME_PREFIXES = ("text/", "application/markdown")
-
+    # --- File validation (extension + MIME type, shared with extract endpoint) ---
     filename = file.filename or "source.md"
-    ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
-    if not any(filename.lower().endswith(e) for e in ALLOWED_EXTENSIONS):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported file type '{ext}'. Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}."
-        )
+    validate_source_upload(filename, file.content_type)
 
-    if file.content_type and not any(
-        file.content_type.startswith(p) for p in ALLOWED_MIME_PREFIXES
-    ):
-        # Be lenient: some browsers send application/octet-stream for .md
-        if file.content_type not in ("application/octet-stream",):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Invalid content type '{file.content_type}'. Expected a text file."
-            )
-
-    # Read file bytes
+    # Read file bytes and extract text (.md/.txt/.csv decoded, .pdf/.pptx/.docx parsed;
+    # size/empty/extraction errors raise HTTP 400 from the extractor)
     contents = await file.read()
-    if len(contents) > MAX_FILE_BYTES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"File too large ({len(contents)} bytes). Max {MAX_FILE_BYTES} bytes."
-        )
-    if len(contents) == 0:
-        raise HTTPException(status_code=400, detail="Empty file.")
-
-    # Decode text (UTF-8)
-    try:
-        source_text = contents.decode("utf-8")
-    except UnicodeDecodeError:
-        raise HTTPException(
-            status_code=400,
-            detail="File is not valid UTF-8 text. Please upload a .md or .txt file."
-        )
+    source_text = extract_text_from_source_file(filename, contents)
 
     # Cap stored context to prevent oversized DB/LLM payloads (generation uses truncated excerpts)
     MAX_SOURCE_CONTEXT_CHARS = 200000

@@ -27,6 +27,7 @@ import { SEO } from '../components/SEO'
 import { TableRowSkeleton, JobCardSkeleton, QuickActionSkeleton } from '../components/Skeleton'
 import { useAuth } from '../hooks/useAuth'
 import { DashboardCalendarWidget } from '../components/DashboardCalendarWidget'
+import { sanitizeCalendarDescription } from '../utils/calendarDescription'
 
 const statusConfig: Record<JobStatus, { label: string; icon: React.ComponentType<{ className?: string }>; color: string }> = {
   pending: { label: 'Queued', icon: Clock, color: 'gray' },
@@ -124,7 +125,9 @@ export function DashboardPage() {
   const approvedCount = displayJobs.filter((j) => ['approved', 'published'].includes(j.status)).length
   const publishedCount = displayJobs.filter((j) => j.status === 'published').length
   const reviewCount = displayJobs.filter((j) => j.status === 'awaiting_review').length
-  const firstReviewJob = displayJobs.find((j) => j.status === 'awaiting_review')
+  const reviewJobs = displayJobs.filter((j) => j.status === 'awaiting_review')
+  const activeCount = displayJobs.filter((j) => ACTIVE_STATUSES.includes(j.status)).length
+  const failedCount = displayJobs.filter((j) => j.status === 'failed').length
 
   const totalPages = Math.ceil(total / 10)
   const firstName = user?.email?.split('@')[0] ?? 'there'
@@ -151,12 +154,13 @@ export function DashboardPage() {
     start_date: string
     description?: string | null
   }) => {
+    const cleanDescription = sanitizeCalendarDescription(event.description)
     const context = [
       `Occasion: ${event.title}`,
       event.festival_name ? `Festival: ${event.festival_name}` : null,
       event.tithi ? `Tithi: ${event.tithi}` : null,
       `Date: ${event.start_date}`,
-      event.description ? `Context: ${event.description}` : null,
+      cleanDescription ? `Context: ${cleanDescription}` : null,
     ]
       .filter(Boolean)
       .join('\n')
@@ -178,7 +182,7 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="w-full space-y-6 pb-12">
+    <div className="w-full space-y-4 pb-8">
       <SEO title="Dashboard" description="Manage your AI-generated content." path="/dashboard" />
 
       {/* ── Header with greeting ── */}
@@ -300,99 +304,154 @@ export function DashboardPage() {
       )}
 
       {/* ── Calendar & Pipeline Bento Row ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
         <div className="lg:col-span-2">
           <DashboardCalendarWidget onGeneratePost={handleGeneratePostFromCalendar} />
         </div>
 
-        {/* Right column: Pipeline Spotlight + Workspace Tools */}
-        <div className="lg:col-span-1 flex flex-col gap-6">
-          {/* Active / Review Spotlight */}
-          <div className="card p-5 flex-1 flex flex-col justify-between">
-            <div>
+        {/* Right column: Content Queue + Workspace Tools (original font sizes;
+            compactness comes from module layout: tools side-by-side, capped rows) */}
+        <div className="lg:col-span-1">
+          <div className="card h-full flex flex-col">
+            <div className="px-5 py-4 flex-1 flex flex-col">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-base font-semibold text-gray-900">Content Queue</h2>
-                <span className="badge badge-primary">Live</span>
+                <span
+                  className={clsx(
+                    'badge',
+                    activeJob
+                      ? 'bg-primary-100 text-primary-700'
+                      : reviewCount > 0
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-gray-100 text-gray-600'
+                  )}
+                >
+                  {activeJob ? 'Generating' : reviewCount > 0 ? `${reviewCount} ready` : 'Live'}
+                </span>
               </div>
 
-              {activeJob ? (
-                <div className="p-3.5 rounded-xl bg-primary-50/70 border border-primary-100 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-primary-700 flex items-center gap-1.5">
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                      {getStatusConfig(activeJob.status).label}
-                    </span>
-                    <span className="text-xs font-bold text-primary-700">{activeJob.progress}%</span>
+              <div className="space-y-3">
+                {activeJob && (
+                  <div className="p-3.5 rounded-xl bg-primary-50/70 border border-primary-100 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-primary-700 flex items-center gap-1.5">
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                        {getStatusConfig(activeJob.status).label}
+                        {activeJob.current_step && <span className="font-normal text-primary-500">· {activeJob.current_step}</span>}
+                      </span>
+                      <span className="text-xs font-bold text-primary-700">{activeJob.progress}%</span>
+                    </div>
+                    <p className="text-sm font-medium text-gray-900 truncate">{activeJob.title}</p>
+                    <div className="h-1.5 bg-white rounded-full overflow-hidden" role="progressbar" aria-valuenow={activeJob.progress} aria-valuemin={0} aria-valuemax={100}>
+                      <div className="h-full bg-primary-600 rounded-full transition-all duration-500" style={{ width: `${activeJob.progress}%` }} />
+                    </div>
                   </div>
-                  <p className="text-sm font-medium text-gray-900 truncate">{activeJob.title}</p>
-                  <div className="h-1.5 bg-white rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-primary-600 rounded-full transition-all duration-500"
-                      style={{ width: `${activeJob.progress}%` }}
-                    />
-                  </div>
-                </div>
-              ) : firstReviewJob ? (
-                <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
-                      <CheckCircle className="h-3.5 w-3.5" />
-                      {reviewCount} ready for review
-                    </span>
-                  </div>
-                  <p className="text-sm font-medium text-gray-900 truncate">{firstReviewJob.title}</p>
-                  <Link
-                    to={`/review/${firstReviewJob.id}`}
-                    className="btn-primary w-full text-xs py-2 gap-1.5"
-                  >
-                    Review &amp; Publish
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              ) : (
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 text-center">
-                  <Sparkles className="h-5 w-5 text-primary-500 mx-auto mb-1.5" />
-                  <p className="text-xs font-medium text-gray-700">All caught up!</p>
-                  <p className="text-[11px] text-gray-400 mt-0.5">No pending reviews or active jobs.</p>
-                </div>
-              )}
-            </div>
+                )}
 
-            {/* Workspace shortcuts */}
-            <div className="mt-5 pt-4 border-t border-gray-100 space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-2">
-                Workspace Tools
-              </p>
-              <Link
-                to="/seo"
-                className="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-50 transition-colors group"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                    <BarChart3 className="h-4 w-4" />
+                {reviewJobs.length > 0 ? (
+                  <>
+                    {reviewJobs.slice(0, 1).map((job) => (
+                      <div key={job.id} className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
+                            <CheckCircle className="h-3.5 w-3.5" />
+                            {reviewCount} ready for review
+                          </span>
+                          <span className="text-xs text-gray-400">
+                            {formatDistanceToNow(new Date(job.updated_at), { addSuffix: true })}
+                          </span>
+                        </div>
+                        <p className="text-sm font-medium text-gray-900 truncate">{job.title}</p>
+                        <Link to={`/review/${job.id}`} className="btn-primary w-full text-xs py-2 gap-1.5">
+                          Review &amp; Publish
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+                    ))}
+                    {reviewJobs.slice(1, 3).map((job) => (
+                      <Link
+                        key={job.id}
+                        to={`/review/${job.id}`}
+                        className="group flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-gray-100 hover:border-emerald-200 hover:bg-emerald-50/50 transition-colors"
+                      >
+                        <CheckCircle className="h-4 w-4 text-emerald-500 flex-shrink-0" />
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-sm font-medium text-gray-900 truncate">{job.title}</span>
+                          <span className="block text-xs text-gray-400 truncate">
+                            {formatDistanceToNow(new Date(job.updated_at), { addSuffix: true })}
+                          </span>
+                        </span>
+                        <ArrowRight className="h-4 w-4 text-gray-300 group-hover:text-emerald-600 transition-colors flex-shrink-0" />
+                      </Link>
+                    ))}
+                    {reviewJobs.length > 3 && (
+                      <button
+                        onClick={() => setJobFilter('review')}
+                        className="text-xs font-semibold text-primary-600 hover:text-primary-700 inline-flex items-center gap-1 px-1"
+                      >
+                        +{reviewJobs.length - 3} more in Recent Generations
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </>
+                ) : !activeJob ? (
+                  <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 text-center">
+                    <Sparkles className="h-5 w-5 text-primary-500 mx-auto mb-1.5" />
+                    <p className="text-xs font-medium text-gray-700">All caught up!</p>
+                    <p className="text-[11px] text-gray-400 mt-0.5">No pending reviews or active jobs.</p>
+                    <Link to="/create/post" className="btn-primary text-xs px-3 py-1.5 gap-1.5 mt-3">
+                      <Plus className="h-3.5 w-3.5" />
+                      Create Post
+                    </Link>
                   </div>
-                  <div>
-                    <p className="text-xs font-semibold text-gray-800">SEO Keywords</p>
-                    <p className="text-[11px] text-gray-400">Optimize search visibility</p>
+                ) : null}
+
+                {failedCount > 0 && (
+                  <button
+                    onClick={() => setJobFilter('failed')}
+                    className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-red-50/70 border border-red-100 text-left hover:bg-red-50 transition-colors"
+                  >
+                    <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
+                    <span className="flex-1 text-sm font-medium text-red-700">{failedCount} failed generation{failedCount === 1 ? '' : 's'}</span>
+                    <span className="text-xs font-semibold text-red-600">View</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Workspace shortcuts — side by side (module layout, same font sizes) */}
+              <div className="mt-auto pt-4">
+                <div className="border-t border-gray-100 pt-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-2">
+                    Workspace Tools
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Link
+                      to="/seo"
+                      className="flex items-center gap-2.5 p-2.5 rounded-xl hover:bg-gray-50 transition-colors group min-w-0"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center flex-shrink-0">
+                        <BarChart3 className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-gray-800 truncate">SEO Keywords</p>
+                        <p className="text-[11px] text-gray-400 truncate">Optimize search visibility</p>
+                      </div>
+                    </Link>
+                    <Link
+                      to="/crm"
+                      className="flex items-center gap-2.5 p-2.5 rounded-xl hover:bg-gray-50 transition-colors group min-w-0"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center flex-shrink-0">
+                        <Users className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-gray-800 truncate">CRM Sync</p>
+                        <p className="text-[11px] text-gray-400 truncate">Leads &amp; campaign contacts</p>
+                      </div>
+                    </Link>
                   </div>
                 </div>
-                <ArrowRight className="h-3.5 w-3.5 text-gray-300 group-hover:text-gray-600" />
-              </Link>
-              <Link
-                to="/crm"
-                className="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-50 transition-colors group"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-                    <Users className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-gray-800">CRM Sync</p>
-                    <p className="text-[11px] text-gray-400">Leads &amp; campaign contacts</p>
-                  </div>
-                </div>
-                <ArrowRight className="h-3.5 w-3.5 text-gray-300 group-hover:text-gray-600" />
-              </Link>
+              </div>
             </div>
           </div>
         </div>

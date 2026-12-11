@@ -169,6 +169,17 @@ async def test_regenerate_single_platform_text_persists_per_platform_memory(monk
 
     monkeypatch.setattr(review_endpoint, "regenerate_platform_text", fake_regen)
 
+    async def fake_hashtags(**kwargs):
+        assert kwargs["platform"] == "instagram"
+        assert kwargs["text"] == "Updated Instagram caption with CTA!"
+        assert kwargs["title"] == "Data Post"
+        assert kwargs["topic"] == "Databases"
+        assert kwargs["keywords"] == ["sql", "nosql"]
+        assert kwargs["company_name"] == "Catz"
+        return ["UpdatedCaption", "CTA"]
+
+    monkeypatch.setattr(review_endpoint, "regenerate_platform_hashtags", fake_hashtags)
+
     req = RegeneratePlatformTextRequest(
         platform=Platform.instagram,
         feedback="Add a CTA",
@@ -187,7 +198,9 @@ async def test_regenerate_single_platform_text_persists_per_platform_memory(monk
     assert fb.text == "Original Facebook text"
     assert ig.text == "Updated Instagram caption with CTA!"
     assert ig.character_count == len("Updated Instagram caption with CTA!")
-    assert ig.hashtags == ["Data", "Tech"]
+    # Hashtags are refreshed from the rewritten caption, not kept stale
+    assert ig.hashtags == ["UpdatedCaption", "CTA"]
+    assert content.platform_contents[1]["hashtags"] == ["UpdatedCaption", "CTA"]
     # Verify per-platform memory stored independently on content.platform_contents
     assert content.platform_contents[0]["chat_history"] == [
         {"role": "assistant", "content": "Original Facebook text"}

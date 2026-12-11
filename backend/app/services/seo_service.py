@@ -14,7 +14,10 @@ from app.models.seo_keyword import SEOKeyword
 from app.models.content import Content
 from app.models.job import Job
 from app.core.config import get_settings
+from langchain_core.messages import SystemMessage, HumanMessage
+
 from app.services.ai.nodes.generate_text import generate_text_node
+from app.services.ai.router import get_model_router
 from app.services.ai.state import JobInput, BrandKitData, GenerationState
 
 logger = logging.getLogger(__name__)
@@ -208,15 +211,17 @@ class SEOService:
         platforms: List[str],
         number_of_keywords: int = 25,
     ) -> List[str]:
-        """Use the AI model to generate SEO keywords from the combined text."""
-        try:
-            from app.core.config import get_settings
-            settings = get_settings()
-            import httpx
+        """Use the configured LLM router to generate SEO keywords from the combined text.
 
+        Goes through `get_model_router()` (OpenAI / OpenRouter / Ollama / HF
+        fallback chain) rather than calling one provider directly. The prompt
+        adapts to any topic — festivals, events, announcements, products,
+        services, blogs — instead of assuming a commercial SaaS product.
+        """
+        try:
             keyword_prompt = f"""You are an expert SEO and Meta Ads keyword strategist.
 
-Given the following content (a social media post / blog article), generate a list of high-intent SEO keywords and Meta Ads targeting keywords that would help reach the target audience.
+Given the following content (a social media post / blog article), generate a list of SEO keywords and Meta Ads targeting keywords that would help reach the target audience.
 
 Target audience: {audience}
 Target platforms: {', '.join(platforms)}
@@ -225,78 +230,148 @@ Content:
 {combined_text[:5000]}
 
 Instructions:
-- Return ONLY a comma-separated list of keywords (no explanations, no numbering, no bullets).
-- Each keyword should be 1-5 words, focused on the product/service being promoted.
-- Include commercial-intent keywords (e.g., "CRM software", "customer relationship management", "lead management tool").
-- Include long-tail keywords (e.g., "best CRM for small business", "affordable CRM software").
-- Include brand-relevant and category keywords.
+- Return ONLY a comma-separated list of keywords (no explanations, no numbering, no bullets, no leading '#' characters).
+- Each keyword should be 1-5 words and strictly relevant to the actual topic, occasion, or content — whatever it is (a festival, event, announcement, product, service, blog topic, ...). Only use commercial-intent keywords (e.g. "CRM software") when the content is actually about promoting such a product or service.
+- For a festival or occasion, prefer occasion-specific keywords, e.g. for Pongal: "Pongal", "Pongal 2027", "harvest festival", "Pongal celebration", "Pongal wishes", "festive greetings".
+- Ignore metadata labels and boilerplate in the content — words like "Topic:", "Occasion:", "Date:", "Context:", "Additional Prompt:", calendar observance notices, or settings instructions are NOT keywords.
+- Include brand-relevant and category keywords only when they genuinely fit the topic.
 - Maximum {number_of_keywords} keywords.
 - Output format: keyword1, keyword2, keyword3, ..."""
 
-            if not settings.OPENROUTER_API_KEY:
-                logger.warning("OPENROUTER_API_KEY not configured, returning fallback keywords")
-                return self._fallback_keywords(combined_text, platforms, number_of_keywords)
-
-            headers = {
-                "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
-                "Content-Type": "application/json",
-            }
-
-            payload = {
-                "model": settings.OPENROUTER_FREE_ROUTER or "openrouter/auto",
-                "messages": [
-                    {"role": "system", "content": "You are an expert SEO and Meta Ads keyword strategist."},
-                    {"role": "user", "content": keyword_prompt},
+            router = get_model_router()
+            result = await router.ainvoke(
+                [
+                    SystemMessage(content="You are an expert SEO and Meta Ads keyword strategist."),
+                    HumanMessage(content=keyword_prompt),
                 ],
-                "temperature": 0.4,
-                "max_tokens": 500,
-            }
-
-            async with httpx.AsyncClient(timeout=30.0) as client:
-                resp = await client.post(
-                    f"{settings.OPENROUTER_BASE_URL}/chat/completions",
-                    headers=headers,
-                    json=payload,
-                )
-                if resp.status_code != 200:
-                    logger.warning(f"AI keyword generation failed: {resp.status_code} {resp.text[:200]}")
-                    return self._fallback_keywords(combined_text, platforms, number_of_keywords)
-                data = resp.json()
-                content_text = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+                require_json=False,
+            )
+            content_text = result.generations[0].text
 
             if not content_text or not content_text.strip():
                 logger.warning("AI returned empty content, returning fallback keywords")
                 return self._fallback_keywords(combined_text, platforms, number_of_keywords)
 
-            # Parse comma-separated keywords
-            keywords = [k.strip() for k in content_text.split(",") if k.strip()]
-            return keywords[:number_of_keywords]
+            keywords = self._clean_ai_keywords(content_text, number_of_keywords)
+            if not keywords:
+                logger.warning("AI returned no usable keywords, returning fallback keywords")
+                return self._fallback_keywords(combined_text, platforms, number_of_keywords)
+            return keywords
 
         except Exception as e:
             logger.warning(f"AI keyword generation error: {e}")
             return self._fallback_keywords(combined_text, platforms, number_of_keywords)
 
-    def _fallback_keywords(self, combined_text: str, platforms: List[str], number_of_keywords: int = 25) -> List[str]:
-        """Generate fallback keywords from text when AI fails."""
-        keywords: List[str] = []
-        text_lower = combined_text.lower()
+    @staticmethod
+    def _clean_ai_keywords(raw_text: str, number_of_keywords: int) -> List[str]:
+        """Clean a comma/newline-separated AI keyword response.
 
-        # Extract key nouns from the text
-        words = [w.strip(".,!?") for w in combined_text.split() if len(w) > 3]
+        Strips '#', bullet/numbering prefixes, metadata labels, and trailing
+        punctuation; drops empties; deduplicates case-insensitively.
+        """
+        label_re = re.compile(
+            r"^(topic|occasion|date|context|image description|source document|additional prompt|user prompt)\s*:\s*",
+            re.IGNORECASE,
+        )
+        cleaned: List[str] = []
         seen = set()
-        for w in words:
-            clean = w.lower().strip(".,!?")
-            if clean and clean not in seen:
-                seen.add(clean)
-                keywords.append(clean)
+        for part in re.split(r"[,\n;]+", raw_text or ""):
+            item = part.strip()
+            item = re.sub(r"^(?:[-*•]\s*|\d+[.)]\s*)", "", item)
+            item = label_re.sub("", item)
+            item = item.lstrip("#").strip().strip(":.!?()[]{}\"'#").strip()
+            item = re.sub(r"\s+", " ", item)
+            if not item:
+                continue
+            key = item.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            cleaned.append(item)
+            if len(cleaned) >= number_of_keywords:
+                break
+        return cleaned
 
-        # Add platform-specific keywords
-        for p in platforms:
-            keywords.append(f"{p} marketing")
-            keywords.append(f"{p} advertising")
+    # Metadata labels whose values (not the labels themselves) may be meaningful
+    _METADATA_LABELS = (
+        "image description", "additional prompt", "source document", "user prompt",
+        "generated content", "occasion", "context", "topic", "date", "festival", "tithi",
+    )
 
-        # Add common marketing terms
-        keywords.extend(["social media marketing", "digital marketing", "advertising", "target audience"])
+    # Words that never make a useful keyword when extracted from prose/metadata
+    _KEYWORD_STOPWORDS = frozenset({
+        "with", "from", "this", "that", "write", "hide", "settings", "google",
+        "calendar", "observance", "observances", "context", "occasion",
+        "additional", "prompt", "topic", "date",
+        # common English function words
+        "the", "a", "an", "and", "or", "but", "if", "then", "when", "while",
+        "of", "at", "by", "for", "to", "in", "on", "as", "is", "are", "was",
+        "were", "be", "been", "it", "its", "you", "your", "we", "our", "they",
+        "their", "he", "she", "his", "her", "how", "what", "why", "who",
+        "will", "can", "could", "should", "would", "may", "might", "must",
+        "do", "does", "did", "have", "has", "had", "not", "no", "so", "into",
+        "over", "under", "about", "after", "before", "between", "through",
+        "during", "more", "most", "other", "some", "such", "only", "own",
+        "same", "than", "too", "very", "just", "also", "here", "there",
+        # instruction/meta filler from prompts like "write keywords"
+        "keyword", "keywords", "generate", "generated", "writing",
+    })
+
+    def _fallback_keywords(self, combined_text: str, platforms: List[str], number_of_keywords: int = 25) -> List[str]:
+        """Generate fallback keywords from text when AI fails.
+
+        Strips metadata labels and dates, tokenizes the remaining meaningful
+        words, and builds single-word plus adjacent two-word topic phrases.
+        Generic platform/marketing terms are only added when fewer than 5
+        topic keywords could be extracted.
+        """
+        text = combined_text or ""
+
+        # Drop ISO dates, then metadata labels (keeping their values)
+        text = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", text)
+        label_alt = "|".join(re.escape(label) for label in self._METADATA_LABELS)
+        text = re.sub(rf"\b(?:{label_alt})\s*:", " ", text, flags=re.IGNORECASE)
+
+        singles: List[str] = []
+        seen_singles = set()
+        bigrams: List[str] = []
+        seen_bigrams = set()
+        prev_meaningful: Optional[str] = None
+
+        # findall on alphanumerics strips all punctuation (:.,!?()[]{}"' etc.)
+        for token in re.findall(r"[A-Za-z0-9]+", text):
+            word = token.lower()
+            if len(word) < 3 or word.isdigit() or word in self._KEYWORD_STOPWORDS:
+                prev_meaningful = None
+                continue
+            if word not in seen_singles:
+                seen_singles.add(word)
+                singles.append(word)
+            if prev_meaningful is not None:
+                bigram = f"{prev_meaningful} {word}"
+                if bigram not in seen_bigrams:
+                    seen_bigrams.add(bigram)
+                    bigrams.append(bigram)
+            prev_meaningful = word
+
+        keywords: List[str] = []
+        seen = set()
+        for kw in singles + bigrams:
+            if kw not in seen and len(keywords) < number_of_keywords:
+                seen.add(kw)
+                keywords.append(kw)
+
+        # Generic terms only to top up when very little topic signal was found
+        if len(keywords) < 5:
+            generic_candidates = [f"{p} marketing" for p in (platforms or [])]
+            generic_candidates += [f"{p} advertising" for p in (platforms or [])]
+            generic_candidates += ["social media marketing", "digital marketing"]
+            for kw in generic_candidates:
+                if len(keywords) >= min(5, number_of_keywords):
+                    break
+                if kw.lower() not in seen:
+                    seen.add(kw.lower())
+                    keywords.append(kw)
 
         return keywords[:number_of_keywords]
 

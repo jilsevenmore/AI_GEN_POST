@@ -162,6 +162,12 @@ export interface SourceFileUploadResponse {
   context_stored: boolean
 }
 
+export interface SourceTextExtractionResponse {
+  file_name: string
+  size_bytes: number
+  extracted_text: string
+}
+
 // Content
 export interface PlatformContent {
   platform: Platform

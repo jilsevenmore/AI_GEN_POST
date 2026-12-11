@@ -1,6 +1,7 @@
 """Node 5: Adapt content for each platform (LinkedIn, Facebook, Instagram)."""
 import logging
 import json
+import re
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 from app.services.ai.state import GenerationState, PlatformContent
 from app.services.ai.router import get_model_router
@@ -284,68 +285,160 @@ def _create_fallback_adaptations(job, brand, core_content, long_text) -> list:
     from app.services.ai.state import PlatformContent
     
     adaptations = []
-    
+
+    # Hashtags are derived from the actual post (title/topic/content), not
+    # hardcoded generic marketing tags.
+    def _tags(max_tags: int) -> list:
+        return _extract_hashtags(
+            job.keywords,
+            brand.company_name,
+            max_tags,
+            title=getattr(job, "title", "") or "",
+            topic=getattr(job, "topic", "") or "",
+            content_text=core_content or long_text or "",
+        )
+
     # If no platforms specified, create a single default platform content
     # so the review page still has text to display (text-only mode).
     if not job.platforms:
         adaptations.append(PlatformContent(
             platform="linkedin",
             text=long_text or core_content or "",
-            hashtags=_extract_hashtags(job.keywords, brand.company_name, 8),
+            hashtags=_tags(8),
             character_count=len(long_text or core_content or ""),
         ))
         return adaptations
-    
+
     if "linkedin" in job.platforms:
         linkedin_text = _trim_to_limit(long_text or core_content, int(PLATFORM_LIMITS["linkedin"]["text_max"]))
         adaptations.append(PlatformContent(
             platform="linkedin",
             text=linkedin_text,
-            hashtags=_extract_hashtags(job.keywords, brand.company_name, 5),
+            hashtags=_tags(5),
             character_count=len(linkedin_text),
         ))
-    
+
     if "facebook" in job.platforms:
         fb_base = _trim_to_limit(core_content or long_text, int(PLATFORM_LIMITS["facebook"]["text_max"]) - 30)
         fb_text = f"{fb_base}\n\nWhat do you think? 👇" if fb_base else "What do you think? 👇"
         adaptations.append(PlatformContent(
             platform="facebook",
             text=fb_text,
-            hashtags=_extract_hashtags(job.keywords, brand.company_name, 6),
+            hashtags=_tags(6),
             character_count=len(fb_text),
         ))
-    
+
     if "instagram" in job.platforms:
         ig_base = _trim_to_limit(core_content or long_text, int(PLATFORM_LIMITS["instagram"]["text_max"]) - 5)
         ig_text = f"{ig_base} ✨" if ig_base else "✨"
         adaptations.append(PlatformContent(
             platform="instagram",
             text=ig_text,
-            hashtags=_extract_hashtags(job.keywords, brand.company_name, 8),
+            hashtags=_tags(8),
             character_count=len(ig_text),
         ))
     
     return adaptations
 
 
-def _extract_hashtags(keywords: list, company_name: str, max_tags: int) -> list:
-    """Extract hashtags from keywords and company name."""
-    tags = []
-    company_tag = "".join(word.capitalize() for word in company_name.split() if word.isalnum())
-    if company_tag:
-        tags.append(company_tag)
-    
-    for kw in keywords:
-        tag = "".join(word.capitalize() for word in kw.split() if word.isalnum())
-        if tag and tag not in tags:
+# Common English words that make poor hashtags when extracted from prose.
+_HASHTAG_STOPWORDS = frozenset({
+    "a", "an", "the", "and", "or", "but", "if", "then", "else", "when",
+    "while", "of", "at", "by", "for", "with", "about", "against", "between",
+    "into", "through", "during", "before", "after", "above", "below", "to",
+    "from", "up", "down", "in", "out", "on", "off", "over", "under", "again",
+    "further", "once", "here", "there", "all", "any", "both", "each", "few",
+    "more", "most", "other", "some", "such", "no", "nor", "not", "only",
+    "own", "same", "so", "than", "too", "very", "can", "will", "just",
+    "should", "now", "i", "me", "my", "we", "our", "you", "your", "he",
+    "him", "his", "she", "her", "it", "its", "they", "them", "their",
+    "this", "that", "these", "those", "am", "is", "are", "was", "were",
+    "be", "been", "being", "have", "has", "had", "having", "do", "does",
+    "did", "doing", "would", "could", "shall", "may", "might", "must",
+    "as", "us", "also", "one", "two", "get", "gets", "make", "makes",
+    "company",
+})
+
+# Placeholder brand names that should never become a hashtag.
+_GENERIC_COMPANY_TAGS = frozenset({
+    "company", "mycompany", "yourcompany", "thecompany", "companyname",
+})
+
+# Used only when a post has zero extractable terms.
+_FALLBACK_HASHTAGS = ["SocialMedia"]
+
+
+def _to_pascal_tag(value: str) -> str:
+    """Convert arbitrary text to a clean alphanumeric PascalCase hashtag body.
+
+    Splits on non-alphanumerics, upper-cases each token's first letter and
+    preserves the rest (so acronyms/camelCase survive), then joins.
+    """
+    tokens = re.findall(r"[A-Za-z0-9]+", str(value or "").lstrip("#"))
+    return "".join(token[:1].upper() + token[1:] for token in tokens)
+
+
+def _clean_hashtag_list(raw_tags, max_tags: int) -> list:
+    """Strip '#', PascalCase-clean, and case-insensitively dedupe raw tags."""
+    cleaned: list = []
+    seen: set = set()
+    for raw in raw_tags or []:
+        tag = _to_pascal_tag(str(raw).strip().lstrip("#"))
+        if tag and tag.lower() not in seen and len(cleaned) < max_tags:
+            seen.add(tag.lower())
+            cleaned.append(tag)
+    return cleaned
+
+
+def _extract_hashtags(
+    keywords: list,
+    company_name: str,
+    max_tags: int,
+    title: str = "",
+    topic: str = "",
+    content_text: str = "",
+) -> list:
+    """Extract hashtags from the actual post content.
+
+    Order: company name, explicit keywords, then meaningful terms from
+    title/topic/content (stopwords, URLs, punctuation, <3-char and numeric
+    tokens, and case-insensitive duplicates filtered out). Hardcoded generic
+    marketing tags are only used when nothing at all is extractable.
+    """
+    if max_tags <= 0:
+        return []
+
+    tags: list = []
+    seen: set = set()
+
+    def _add(tag: str) -> None:
+        if tag and tag.lower() not in seen and len(tags) < max_tags:
+            seen.add(tag.lower())
             tags.append(tag)
-    
-    generic = ["ContentMarketing", "AI", "Marketing", "Business", "Growth"]
-    for g in generic:
-        if g not in tags and len(tags) < max_tags:
-            tags.append(g)
-    
-    return tags[:max_tags]
+
+    company_tag = _to_pascal_tag(company_name or "")
+    if company_tag and company_tag.lower() not in _GENERIC_COMPANY_TAGS:
+        _add(company_tag)
+
+    for kw in keywords or []:
+        _add(_to_pascal_tag(kw))
+
+    for source in (title, topic, content_text):
+        if len(tags) >= max_tags:
+            break
+        cleaned = re.sub(r"https?://\S+|www\.\S+", " ", str(source or ""))
+        for token in re.findall(r"[A-Za-z0-9]+", cleaned):
+            if len(token) < 3 or token.isdigit():
+                continue
+            if token.lower() in _HASHTAG_STOPWORDS:
+                continue
+            _add(_to_pascal_tag(token))
+            if len(tags) >= max_tags:
+                break
+
+    if not tags:
+        return list(_FALLBACK_HASHTAGS)[:max_tags]
+    return tags
 
 
 PLATFORM_GUIDANCE = {
@@ -508,3 +601,112 @@ async def regenerate_platform_text(
     )[-MAX_PLATFORM_CHAT_MESSAGES:]
 
     return updated_text, updated_history
+
+
+PLATFORM_HASHTAG_COUNTS: dict[str, tuple[int, int]] = {
+    "linkedin": (3, 5),
+    "facebook": (3, 6),
+    "instagram": (5, 10),
+}
+_DEFAULT_HASHTAG_COUNT = (3, 6)
+
+
+def _parse_hashtag_list(raw_text: str, max_tags: int) -> list:
+    """Parse an LLM hashtag response (JSON or plain/comma list) into clean tags."""
+    text = (raw_text or "").strip()
+    if text.startswith("```") and text.endswith("```"):
+        lines = text.splitlines()
+        if len(lines) >= 3:
+            text = "\n".join(lines[1:-1]).strip()
+
+    parsed_tags = None
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, dict):
+            parsed_tags = parsed.get("hashtags") or parsed.get("tags") or []
+        elif isinstance(parsed, list):
+            parsed_tags = parsed
+    except Exception:
+        parsed_tags = None
+
+    if parsed_tags is not None:
+        return _clean_hashtag_list(parsed_tags, max_tags)
+
+    # Plain-text fallback: comma/semicolon/newline separated items, where an
+    # item may itself be "#Tag" or a multi-word phrase ("Team Tour").
+    candidates: list = []
+    has_separator = any(sep in text for sep in (",", "\n", ";"))
+    for part in re.split(r"[,\n;]+", text):
+        part = part.strip()
+        if not part:
+            continue
+        hash_tags = re.findall(r"#([A-Za-z0-9]+)", part)
+        if hash_tags:
+            candidates.extend(hash_tags)
+        elif has_separator:
+            candidates.append(part)
+        else:
+            # Single space-separated line with no separators: each word is a tag
+            candidates.extend(part.split())
+    return _clean_hashtag_list(candidates, max_tags)
+
+
+async def regenerate_platform_hashtags(
+    *,
+    platform: str,
+    text: str,
+    title: str = "",
+    topic: str = "",
+    keywords: list[str] | None = None,
+    company_name: str = "Company",
+    company_openai_only: bool = False,
+) -> list[str]:
+    """Generate fresh hashtags for a (rewritten) platform post.
+
+    Asks the model for platform-appropriate tags derived from the rewritten
+    text/title/topic/company. On any LLM failure (or empty result) falls back
+    to content-aware `_extract_hashtags` extraction — never hardcoded generics.
+    Tags are returned without leading '#', deduplicated case-insensitively.
+    """
+    platform_key = (platform or "").lower()
+    min_tags, max_tags = PLATFORM_HASHTAG_COUNTS.get(platform_key, _DEFAULT_HASHTAG_COUNT)
+
+    def _fallback() -> list[str]:
+        return _extract_hashtags(
+            keywords or [],
+            company_name,
+            max_tags,
+            title=title or "",
+            topic=topic or "",
+            content_text=text or "",
+        )
+
+    system_prompt = (
+        f"You are a social media expert. Generate between {min_tags} and {max_tags} "
+        f"relevant hashtags for a {platform_key} post.\n\n"
+        f"Title: {title}\n"
+        f"Topic: {topic}\n"
+        f"Company: {company_name}\n\n"
+        f"Post text:\n{text or ''}\n\n"
+        "Rules:\n"
+        "1. Derive every hashtag from the post text, title, topic, or company above; "
+        "do not invent unrelated generic marketing tags.\n"
+        "2. Return hashtags WITHOUT leading '#' characters.\n"
+        '3. Return ONLY valid JSON: {"hashtags": ["..."]}'
+    )
+
+    try:
+        router = get_model_router()
+        result = await router.ainvoke(
+            [SystemMessage(content=system_prompt), HumanMessage(content="Generate the hashtags.")],
+            require_json=True,
+            company_openai_only=company_openai_only,
+        )
+        tags = _parse_hashtag_list(result.generations[0].text, max_tags)
+        if not tags:
+            logger.warning("Hashtag regeneration returned no tags for platform=%s; using extraction fallback", platform_key)
+            return _fallback()
+        return tags
+    except Exception as e:
+        logger.warning("Hashtag regeneration failed for platform=%s (%s); using extraction fallback", platform_key, e)
+        return _fallback()

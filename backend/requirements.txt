@@ -55,6 +55,11 @@ huggingface_hub==0.24.6
 # Image processing
 pillow==10.4.0
 
+# Source document text extraction (.pdf, .pptx, .docx)
+pypdf
+python-pptx
+python-docx
+
 # Cloudinary
 cloudinary==1.40.0
 

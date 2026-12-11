@@ -289,11 +289,17 @@ export function JobFormPage() {
   const [refAspectRatio, setRefAspectRatio] = useState<ImageAspectRatio | ''>('')
   const [refPage, setRefPage] = useState(1)
 
-  // Attached source document (.md / .txt) used as generation context
+  // Attached source document (.md, .txt, .csv, .pdf, .pptx, .docx) used as generation context
+  const SOURCE_FILE_ACCEPT = '.md,.markdown,.txt,.pdf,.pptx,.docx,.csv'
+  const SOURCE_ALLOWED_EXTENSIONS = ['md', 'markdown', 'txt', 'pdf', 'pptx', 'docx', 'csv']
+  const SOURCE_TEXT_EXTENSIONS = ['md', 'markdown', 'txt', 'csv']
+  // Backend AI nodes read only the first 12,000 extracted characters as context
+  const SOURCE_AI_CONTEXT_CHARS = 12000
   const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [sourceFileText, setSourceFileText] = useState<string>('')
   const [sourceFileName, setSourceFileName] = useState<string>('')
   const [sourceFileUploading, setSourceFileUploading] = useState(false)
+  const [sourceFileExtracting, setSourceFileExtracting] = useState(false)
 
   // AI Keyword Generator state
   const [showKeywordGenerator, setShowKeywordGenerator] = useState(false)
@@ -428,12 +434,17 @@ export function JobFormPage() {
 
   const MAX_SOURCE_BYTES = 5 * 1024 * 1024 // 5 MB
 
-  const handleSourceFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const resetSourceFileInput = () => {
+    const input = document.querySelector(`input[type="file"][accept="${SOURCE_FILE_ACCEPT}"]`) as HTMLInputElement | null
+    if (input) input.value = ''
+  }
+
+  const handleSourceFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
     const ext = file.name.toLowerCase().split('.').pop() ?? ''
-    if (!['md', 'markdown', 'txt'].includes(ext)) {
-      alert('Please upload a .md, .markdown, or .txt file.')
+    if (!SOURCE_ALLOWED_EXTENSIONS.includes(ext)) {
+      alert('Please upload a .md, .markdown, .txt, .pdf, .pptx, .docx, or .csv file.')
       return
     }
     if (file.size > MAX_SOURCE_BYTES) {
@@ -444,17 +455,40 @@ export function JobFormPage() {
     setSourceFile(file)
     setSourceFileName(file.name)
 
-    const reader = new FileReader()
-    reader.onload = (ev) => {
-      const text = ev.target?.result as string
-      setSourceFileText(text)
+    // Text formats: fast client-side read
+    if (SOURCE_TEXT_EXTENSIONS.includes(ext)) {
+      const reader = new FileReader()
+      reader.onload = (ev) => {
+        const text = ev.target?.result as string
+        setSourceFileText(text)
+      }
+      reader.onerror = () => {
+        alert('Could not read the file. Make sure it is valid UTF-8 text.')
+        setSourceFile(null)
+        setSourceFileName('')
+        setSourceFileText('')
+        resetSourceFileInput()
+      }
+      reader.readAsText(file)
+      return
     }
-    reader.onerror = () => {
-      alert('Could not read the file. Make sure it is valid UTF-8 text.')
+
+    // Binary formats (.pdf/.pptx/.docx): extract text server-side before job creation
+    setSourceFileText('')
+    setSourceFileExtracting(true)
+    try {
+      const { data } = await jobsApi.extractSourceText(file)
+      setSourceFileText(data.extracted_text)
+    } catch (err) {
+      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+      alert(detail || 'Could not extract text from this file. It may be corrupt, encrypted, or (for PDFs) a scanned image with no selectable text.')
       setSourceFile(null)
       setSourceFileName('')
+      setSourceFileText('')
+      resetSourceFileInput()
+    } finally {
+      setSourceFileExtracting(false)
     }
-    reader.readAsText(file)
   }
 
   const removeSourceFile = () => {
@@ -462,8 +496,7 @@ export function JobFormPage() {
     setSourceFileText('')
     setSourceFileName('')
     // Reset the file input so the same file can be re-selected
-    const input = document.querySelector('input[type="file"][accept=".md,.markdown,.txt"]') as HTMLInputElement | null
-    if (input) input.value = ''
+    resetSourceFileInput()
   }
 
   const handleGenerateAIKeywords = async () => {
@@ -576,7 +609,9 @@ export function JobFormPage() {
       platforms: data.platforms,
       use_references: jobType === 'blog' ? false : data.use_references,
       reference_image_ids: jobType === 'blog' ? [] : selectedReferenceIds,
-      source_context: sourceFileText || undefined,
+      // Cap at the backend storage limit (200k chars); the file itself is
+      // separately uploaded after creation and re-extracted server-side.
+      source_context: sourceFileText ? sourceFileText.slice(0, 200000) : undefined,
       instagram_post_type: showInstagramOptions ? instagramPostType : undefined,
       instagram_cover_image_url: showInstagramOptions && instagramCoverImageUrl ? instagramCoverImageUrl : undefined,
       aspect_ratios: isMultiPlatform ? [] : selectedAspectRatios,
@@ -690,7 +725,7 @@ export function JobFormPage() {
                     type="button"
                     onClick={removeSourceFile}
                     className="text-xs text-red-600 hover:text-red-800 underline"
-                    disabled={isSubmitting || sourceFileUploading}
+                    disabled={isSubmitting || sourceFileUploading || sourceFileExtracting}
                   >
                     Remove
                   </button>
@@ -703,19 +738,19 @@ export function JobFormPage() {
                     className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 border-dashed border-gray-300 bg-gray-50/50 text-sm text-gray-600 hover:border-primary-300 hover:bg-primary-50/50 transition-colors"
                     role="button"
                     onClick={() => {
-                      const input = document.querySelector('input[type="file"][accept=".md,.markdown,.txt"]') as HTMLInputElement | null
+                      const input = document.querySelector(`input[type="file"][accept="${SOURCE_FILE_ACCEPT}"]`) as HTMLInputElement | null
                       input?.click()
                     }}
                   >
                     <span className="text-lg">+</span>
-                    <span>Upload source file (.md, .txt)</span>
+                    <span>Upload source file (.md, .txt, .csv, .pdf, .pptx, .docx)</span>
                   </div>
-                  <p className="mt-1 text-xs text-red-600">
-                    Max {MAX_SOURCE_BYTES / 1024 / 1024} MB. Allowed: .md, .markdown, .txt.
+                  <p className="mt-1 text-xs text-gray-500">
+                    Max 5 MB · .md, .markdown, .txt, .pdf, .pptx, .docx, .csv · AI uses the first 12,000 characters.
                   </p>
                   <input
                     type="file"
-                    accept=".md,.markdown,.txt"
+                    accept={SOURCE_FILE_ACCEPT}
                     className="hidden"
                     onChange={handleSourceFileChange}
                   />
@@ -729,12 +764,22 @@ export function JobFormPage() {
                     </span>
                     <span className="text-xs text-primary-500">{((sourceFile?.size || 0) / 1024).toFixed(1)} KB</span>
                   </div>
+                  {sourceFileExtracting && (
+                    <span className="text-xs text-primary-500 animate-pulse">Extracting text…</span>
+                  )}
                   {sourceFileUploading && (
                     <span className="text-xs text-primary-500 animate-pulse">Uploading context…</span>
                   )}
-                  <p className="mt-1 text-xs text-gray-500">
-                    The AI will ground the post/blog in this document when generating content.
-                  </p>
+                  {sourceFileText.length > SOURCE_AI_CONTEXT_CHARS ? (
+                    <p className="mt-1 text-xs text-amber-600">
+                      {sourceFileText.length.toLocaleString()} characters — AI uses the first 12,000.
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-xs text-gray-500">
+                      The AI will ground the post/blog in this document when generating content.
+                      {sourceFileText && ` (${sourceFileText.length.toLocaleString()} characters)`}
+                    </p>
+                  )}
                 </div>
               )}
             </div>

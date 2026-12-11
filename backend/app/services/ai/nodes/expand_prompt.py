@@ -79,6 +79,25 @@ Create a detailed JSON brief with:
 4. aspect_ratio: Best aspect ratio for primary platform
 5. reference_roles: If references available, map image_id to role (style/subject/logo)
 
+People & Group Composition Rules (apply these whenever the scene involves people):
+When writing the `prompt` field for any scene involving a team, celebration,
+crowd, group of people, colleagues, employees, staff, family, or friends,
+you MUST follow all of the following rules inside the generated `prompt`:
+a) Limit group size: Keep the foreground to 3-5 clearly visible people.
+   Never depict a dense crowd of 10+ faces; additional people, if any, must
+   stay small, distant, blurred, or out of focus in the background.
+b) Describe each person individually: Explicitly specify distinct attributes
+   for every visible person - varying age (e.g. mid-20s to 40s), gender,
+   ethnicity/skin tone, hairstyle and hair length, facial hair (clean-shaven
+   vs. beard or mustache), eyewear (glasses vs. no glasses), expression, and
+   pose - so the image model does not reuse a single template face.
+c) Anti-cloning directive: Explicitly instruct in the `prompt` that every
+   person must have unique facial features and bone structure, with no
+   duplicated, identical, cloned, or template faces anywhere in the image.
+d) Avoid scene clutter: Keep background text, signs, and props minimal and
+   clean so the image model preserves detail budget for sharp, natural faces.
+These rules apply without needing any real reference photos of the people.
+
 Return ONLY valid JSON matching this schema:
 {{
   "prompt": "string",

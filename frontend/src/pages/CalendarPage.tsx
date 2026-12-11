@@ -41,6 +41,7 @@ import {
 } from '../components/calendar/EventDetailModal'
 import { QuickCreateModal } from '../components/calendar/QuickCreateModal'
 import { TimeGridView } from '../components/calendar/TimeGridView'
+import { sanitizeCalendarDescription } from '../utils/calendarDescription'
 
 type CalendarView = 'month' | 'week' | 'day' | 'schedule'
 
@@ -292,12 +293,13 @@ export function CalendarPage() {
   }
 
   const handleGeneratePost = (event: CalendarEventResponse) => {
+    const cleanDescription = sanitizeCalendarDescription(event.description)
     const context = [
       `Occasion: ${event.title}`,
       event.festival_name ? `Festival: ${event.festival_name}` : null,
       event.tithi ? `Tithi: ${event.tithi}` : null,
       `Date: ${event.start_date}`,
-      event.description ? `Context: ${event.description}` : null,
+      cleanDescription ? `Context: ${cleanDescription}` : null,
     ]
       .filter(Boolean)
       .join('\n')

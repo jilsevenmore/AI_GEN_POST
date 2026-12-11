@@ -44,16 +44,17 @@ async def test_persist_refreshed_channel_tokens_matches_decrypted_siblings(monke
 
     mock_scalars = MagicMock()
     mock_scalars.all.return_value = [fb_channel, ig_channel]
-    mock_select_result = MagicMock()
-    mock_select_result.scalars.return_value = mock_scalars
 
     mock_db = AsyncMock()
-    mock_db.execute.side_effect = [mock_select_result, MagicMock()]
+    # Sibling lookup goes through db.scalars(); only the UPDATE uses db.execute()
+    mock_db.scalars = AsyncMock(return_value=mock_scalars)
+    mock_db.execute = AsyncMock(return_value=MagicMock())
 
     await persist_refreshed_channel_tokens(mock_db, fb_channel, fb_old_enc)
 
-    assert mock_db.execute.call_count == 2
-    update_stmt = mock_db.execute.call_args_list[1].args[0]
+    mock_db.scalars.assert_awaited_once()
+    assert mock_db.execute.call_count == 1
+    update_stmt = mock_db.execute.call_args_list[0].args[0]
     compiled_params = update_stmt.compile().params
     # Both fb_channel.id and ig_channel.id must be included in the WHERE IN clause
     in_ids = next(v for v in compiled_params.values() if isinstance(v, (list, tuple)))
@@ -71,8 +72,19 @@ async def test_validate_publish_request_allows_partially_published_retry():
     content_id = uuid4()
     channel_id = uuid4()
 
-    content = SimpleNamespace(id=content_id, company_id=company_id)
-    channel = SimpleNamespace(id=channel_id, company_id=company_id, account_name="Abit test", is_active=True)
+    content = SimpleNamespace(id=content_id, company_id=company_id, job_id=uuid4())
+    # _validate_publish_request eagerly touches these attrs (expired-instance guard)
+    channel = SimpleNamespace(
+        id=channel_id,
+        company_id=company_id,
+        platform="facebook",
+        account_name="Abit test",
+        external_account_id="ext_1",
+        access_token_encrypted="enc",
+        refresh_token_encrypted="ref",
+        token_expires_at=datetime.now(timezone.utc),
+        is_active=True,
+    )
 
     content_res = MagicMock()
     content_res.scalar_one_or_none.return_value = content
@@ -85,13 +97,16 @@ async def test_validate_publish_request_allows_partially_published_retry():
     channels_res = MagicMock()
     channels_res.scalars.return_value = channels_scalars
 
+    job_type_res = MagicMock()
+    job_type_res.scalar_one_or_none.return_value = "post"
+
     existing_scalars = MagicMock()
     existing_scalars.all.return_value = []
     existing_res = MagicMock()
     existing_res.scalars.return_value = existing_scalars
 
     mock_db = AsyncMock()
-    mock_db.execute.side_effect = [content_res, approved_res, channels_res, existing_res]
+    mock_db.execute.side_effect = [content_res, approved_res, channels_res, job_type_res, existing_res]
 
     req = PublishRequest(content_id=content_id, channel_ids=[channel_id])
     got_content, got_channels = await _validate_publish_request(req, SimpleNamespace(id=company_id), mock_db)
