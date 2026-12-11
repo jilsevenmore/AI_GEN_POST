@@ -22,6 +22,7 @@ from app.services.ai.nodes import adapt_platforms
 from app.services.ai.nodes.adapt_platforms import (
     _create_fallback_adaptations,
     _extract_hashtags,
+    build_adaptation_prompt,
     regenerate_platform_hashtags,
 )
 
@@ -136,6 +137,38 @@ async def test_regenerate_platform_hashtags_cleans_and_dedupes(monkeypatch):
     _, kwargs = fake_router.ainvoke.call_args
     assert kwargs["require_json"] is True
     assert kwargs["company_openai_only"] is True
+
+
+def test_adaptation_prompt_forbids_cross_festival_hashtags():
+    prompt = build_adaptation_prompt(
+        core_content="Pongal celebration at the office",
+        long_text="Pongal celebration at the office",
+        company_name="Evenmore test",
+        tone="festive",
+        tagline="",
+        platform_specs="Instagram: 5-10 hashtags",
+    )
+    assert "Uttarayan" in prompt
+    assert "regional equivalent" in prompt
+
+
+@pytest.mark.asyncio
+async def test_regenerate_hashtag_prompt_forbids_cross_festival_associations(monkeypatch):
+    fake_router = _fake_router(return_text='{"hashtags": ["Pongal", "HarvestFestival"]}')
+    monkeypatch.setattr(adapt_platforms, "get_model_router", lambda: fake_router)
+
+    tags = await regenerate_platform_hashtags(
+        platform="instagram",
+        text="Happy Pongal! Celebrating the harvest festival with family.",
+        title="Pongal",
+        topic="Pongal celebration",
+        company_name="Evenmore test",
+    )
+
+    assert tags == ["Pongal", "HarvestFestival"]
+    sent_prompt = fake_router.ainvoke.call_args.args[0][0].content
+    assert "Uttarayan" in sent_prompt
+    assert "regional equivalent" in sent_prompt
 
 
 @pytest.mark.asyncio

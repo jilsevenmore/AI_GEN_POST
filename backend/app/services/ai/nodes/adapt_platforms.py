@@ -5,6 +5,7 @@ import re
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 from app.services.ai.state import GenerationState, PlatformContent
 from app.services.ai.router import get_model_router
+from app.services.source_extractor import strip_calendar_boilerplate
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ def _trim_to_limit(text: str, max_chars: int) -> str:
 def _source_context_block(source_context: str | None) -> str:
     if not source_context:
         return ""
-    text = str(source_context).strip()
+    text = strip_calendar_boilerplate(str(source_context))
     if not text:
         return ""
     if len(text) > MAX_SOURCE_CONTEXT_CHARS:
@@ -76,6 +77,7 @@ For EACH platform, create:
    - End with a complete thought and a natural call-to-action.
    - Stay comfortably within the target range and NEVER exceed the platform's max text limit (so hashtags fit below the real platform limit).
 2. Relevant hashtags (5-10 for Instagram, 3-5 for LinkedIn, 3-6 for Facebook), without leading '#' characters
+   - Hashtags must directly name the occasion/topic/company in the content. Never add a different festival, holiday, or occasion merely because it shares a date or is a regional equivalent (e.g. no Uttarayan/Makar Sankranti for a Pongal post) unless the content itself explicitly mentions it.
 3. Exact character count of "text"
 
 Return ONLY valid JSON array:
@@ -125,6 +127,7 @@ For EACH platform, create:
    - End with a complete thought and a natural call-to-action.
    - Stay comfortably within the target range and NEVER exceed the platform's max text limit (so hashtags fit below the real platform limit).
 2. Relevant hashtags (5-10 for Instagram, 3-5 for LinkedIn, 3-6 for Facebook), without leading '#' characters
+   - Hashtags must directly name the occasion/topic/company in the content. Never add a different festival, holiday, or occasion merely because it shares a date or is a regional equivalent (e.g. no Uttarayan/Makar Sankranti for a Pongal post) unless the content itself explicitly mentions it.
 3. Exact character count of "text"
 
 Return ONLY valid JSON array:
@@ -283,7 +286,21 @@ async def adapt_platforms_node(state: GenerationState) -> GenerationState:
 def _create_fallback_adaptations(job, brand, core_content, long_text) -> list:
     """Create simple fallback adaptations."""
     from app.services.ai.state import PlatformContent
-    
+
+    # Never echo Google Calendar boilerplate or metadata label lines
+    # (Occasion:/Date:/Context:) into fallback captions
+    def _clean_fallback_text(text: str) -> str:
+        cleaned_lines = []
+        for line in strip_calendar_boilerplate(text or "").splitlines():
+            line = re.sub(r"(?i)\b(occasion|festival|tithi|date|context|topic)\s*:\s*", "", line).strip()
+            line = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", "", line).strip()
+            if line and not re.fullmatch(r"(?i)(observance|public holiday)\.?", line):
+                cleaned_lines.append(line)
+        return "\n".join(cleaned_lines)
+
+    core_content = _clean_fallback_text(core_content or "")
+    long_text = _clean_fallback_text(long_text or "")
+
     adaptations = []
 
     # Hashtags are derived from the actual post (title/topic/content), not
@@ -357,6 +374,9 @@ _HASHTAG_STOPWORDS = frozenset({
     "did", "doing", "would", "could", "shall", "may", "might", "must",
     "as", "us", "also", "one", "two", "get", "gets", "make", "makes",
     "company",
+    # Metadata labels / calendar boilerplate words (e.g. from raw source_context)
+    "content", "occasion", "date", "context", "topic", "observance",
+    "observances", "google", "calendar", "settings", "hide",
 })
 
 # Placeholder brand names that should never become a hashtag.
@@ -421,12 +441,16 @@ def _extract_hashtags(
         _add(company_tag)
 
     for kw in keywords or []:
-        _add(_to_pascal_tag(kw))
+        tag = _to_pascal_tag(kw)
+        # Drop stored keywords that are just metadata/boilerplate labels
+        if tag and tag.lower() not in _HASHTAG_STOPWORDS:
+            _add(tag)
 
     for source in (title, topic, content_text):
         if len(tags) >= max_tags:
             break
-        cleaned = re.sub(r"https?://\S+|www\.\S+", " ", str(source or ""))
+        cleaned = strip_calendar_boilerplate(str(source or ""))
+        cleaned = re.sub(r"https?://\S+|www\.\S+", " ", cleaned)
         for token in re.findall(r"[A-Za-z0-9]+", cleaned):
             if len(token) < 3 or token.isdigit():
                 continue
@@ -691,8 +715,11 @@ async def regenerate_platform_hashtags(
         "Rules:\n"
         "1. Derive every hashtag from the post text, title, topic, or company above; "
         "do not invent unrelated generic marketing tags.\n"
-        "2. Return hashtags WITHOUT leading '#' characters.\n"
-        '3. Return ONLY valid JSON: {"hashtags": ["..."]}'
+        "2. Do NOT add hashtags for a different festival, holiday, or occasion just because it shares a date "
+        "or is a regional equivalent (e.g. no Uttarayan/Makar Sankranti for a Pongal post) unless the post text, "
+        "title, or topic explicitly mentions it.\n"
+        "3. Return hashtags WITHOUT leading '#' characters.\n"
+        '4. Return ONLY valid JSON: {"hashtags": ["..."]}'
     )
 
     try:

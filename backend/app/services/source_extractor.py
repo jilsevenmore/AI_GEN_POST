@@ -225,6 +225,32 @@ def _docx_to_text(filename: str, contents: bytes) -> str:
     return "\n\n".join(parts)
 
 
+def strip_calendar_boilerplate(text: str | None) -> str:
+    """Remove Google Calendar holiday boilerplate from text.
+
+    Strips "To hide observances/holidays, go to Google Calendar Settings…"
+    sentences (including mid-text) and standalone "Observance" /
+    "Public holiday" label lines. Mirrors the frontend sanitizer in
+    `utils/calendarDescription.ts`. Returns '' when nothing meaningful remains.
+    """
+    if not text:
+        return ""
+    cleaned = re.sub(r"to hide (observances|holidays)\b[^\n.]*", " ", str(text), flags=re.IGNORECASE)
+    lines = []
+    for line in cleaned.splitlines():
+        stripped = line.strip()
+        if not stripped or not re.search(r"[A-Za-z0-9]", stripped):
+            continue
+        if re.match(r"to hide (observances|holidays)\b", stripped, re.IGNORECASE):
+            continue
+        if re.fullmatch(r"(observance|public holiday)\.?", stripped, re.IGNORECASE):
+            continue
+        if re.fullmatch(r"(context|type|category)\s*:\s*(observance|public holiday)\.?", stripped, re.IGNORECASE):
+            continue
+        lines.append(stripped)
+    return "\n".join(lines).strip()
+
+
 def _normalize_text(text: str) -> str:
     lines = [line.rstrip() for line in (text or "").splitlines()]
     normalized = "\n".join(lines)

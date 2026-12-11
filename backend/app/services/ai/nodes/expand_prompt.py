@@ -6,6 +6,7 @@ from langchain_core.messages import SystemMessage, HumanMessage
 from app.services.ai.state import GenerationState, TextBrief, ImageBrief
 from app.services.ai.router import get_model_router
 from app.services.prompt_enhancement import enhance_prompt
+from app.services.source_extractor import strip_calendar_boilerplate
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +16,8 @@ MAX_SOURCE_CONTEXT_CHARS = 12000
 def _prepare_source_context(source_context: str | None, max_chars: int = MAX_SOURCE_CONTEXT_CHARS) -> str:
     if not source_context:
         return ""
-    text = str(source_context).strip()
+    # Drop Google Calendar boilerplate so it never leaks into LLM prompts
+    text = strip_calendar_boilerplate(str(source_context))
     if not text:
         return ""
     if len(text) > max_chars:
