@@ -35,13 +35,13 @@ export function GoogleCallbackPage() {
   }, [searchParams, navigate])
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-800 p-4">
       <div className="card p-8 max-w-md w-full text-center space-y-4">
         {error ? (
           <>
             <AlertCircle className="h-10 w-10 text-red-500 mx-auto" />
-            <h2 className="text-lg font-semibold text-gray-900">Google Connection Failed</h2>
-            <p className="text-sm text-gray-600">{error}</p>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Google Connection Failed</h2>
+            <p className="text-sm text-gray-600 dark:text-gray-400">{error}</p>
             <button
               onClick={() => navigate('/settings', { replace: true })}
               className="btn-primary px-4 py-2 text-sm"
@@ -52,14 +52,14 @@ export function GoogleCallbackPage() {
         ) : done ? (
           <>
             <CheckCircle2 className="h-10 w-10 text-emerald-500 mx-auto" />
-            <h2 className="text-lg font-semibold text-gray-900">Google Account Connected!</h2>
-            <p className="text-sm text-gray-500">Redirecting back to Settings…</p>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Google Account Connected!</h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Redirecting back to Settings…</p>
           </>
         ) : (
           <>
-            <Loader2 className="h-10 w-10 animate-spin text-primary-600 mx-auto" />
-            <h2 className="text-lg font-semibold text-gray-900">Connecting Google Sheets…</h2>
-            <p className="text-sm text-gray-500">Completing OAuth handshake securely.</p>
+            <Loader2 className="h-10 w-10 animate-spin text-primary-600 dark:text-primary-400 mx-auto" />
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Connecting Google Sheets…</h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Completing OAuth handshake securely.</p>
           </>
         )}
       </div>

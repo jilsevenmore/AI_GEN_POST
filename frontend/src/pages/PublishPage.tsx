@@ -51,10 +51,10 @@ const ChannelList = ({ channels, selectedChannels, onToggleChannel, getLatestAtt
           className={clsx(
             'group w-full text-left flex items-center justify-between p-3.5 sm:p-4 rounded-xl border transition-all duration-150',
             isLocked
-              ? 'border-gray-200 bg-gray-50/60 opacity-80 cursor-not-allowed'
+              ? 'border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-800/60 opacity-80 cursor-not-allowed'
               : isSelected
-              ? 'border-primary-500 bg-primary-50/50 shadow-xs ring-1 ring-primary-500/20'
-              : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/70 hover:shadow-xs'
+              ? 'border-primary-500 bg-primary-50/50 dark:bg-primary-900/50 shadow-xs ring-1 ring-primary-500/20'
+              : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:border-gray-300 dark:hover:border-gray-600 hover:bg-gray-50/70 dark:hover:bg-gray-800/70 hover:shadow-xs'
           )}
         >
           {/* Left: Platform Icon & Channel Name */}
@@ -67,17 +67,17 @@ const ChannelList = ({ channels, selectedChannels, onToggleChannel, getLatestAtt
             </div>
             <div className="min-w-0 text-left">
               <div className="flex items-center gap-2">
-                <p className="font-semibold text-gray-900 text-sm sm:text-base truncate">
+                <p className="font-semibold text-gray-900 dark:text-gray-100 text-sm sm:text-base truncate">
                   {channel.account_name}
                 </p>
                 <span className={clsx(
                   'px-2 py-0.5 rounded-full text-xs font-medium border capitalize',
-                  platformBadgeColors[channel.platform] || 'bg-gray-100 text-gray-700 border-gray-200'
+                  platformBadgeColors[channel.platform] || 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700'
                 )}>
                   {channel.platform}
                 </span>
               </div>
-              <p className="text-xs text-gray-400 mt-0.5">
+              <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
                 Connected {formatDistanceToNow(new Date(channel.connected_at), { addSuffix: true })}
               </p>
             </div>
@@ -88,10 +88,10 @@ const ChannelList = ({ channels, selectedChannels, onToggleChannel, getLatestAtt
             {latestAttempt ? (
               <div className={clsx(
                 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border',
-                status === 'sent' && 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                status === 'failed' && 'bg-red-50 text-red-700 border-red-200',
-                status === 'pending' && 'bg-amber-50 text-amber-700 border-amber-200',
-                status === 'retrying' && 'bg-blue-50 text-blue-700 border-blue-200'
+                status === 'sent' && 'bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+                status === 'failed' && 'bg-red-50 dark:bg-red-900/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800',
+                status === 'pending' && 'bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+                status === 'retrying' && 'bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
               )}>
                 <StatusIcon status={status!} />
                 <span>{statusConfig[status!]?.label}</span>
@@ -100,8 +100,8 @@ const ChannelList = ({ channels, selectedChannels, onToggleChannel, getLatestAtt
               <div className={clsx(
                 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border',
                 isSelected
-                  ? 'bg-primary-50 text-primary-700 border-primary-200'
-                  : 'bg-gray-100 text-gray-500 border-gray-200'
+                  ? 'bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-800'
+                  : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700'
               )}>
                 {isSelected ? (
                   <>
@@ -122,7 +122,7 @@ const ChannelList = ({ channels, selectedChannels, onToggleChannel, getLatestAtt
                 'w-5 h-5 rounded-md border flex items-center justify-center transition-all duration-150',
                 isSelected
                   ? 'bg-primary-600 border-primary-600 text-white shadow-xs'
-                  : 'border-gray-300 bg-white group-hover:border-primary-400'
+                  : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 group-hover:border-primary-400'
               )}>
                 {isSelected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
               </div>
@@ -234,7 +234,7 @@ export function PublishPage() {
     return (
       <div className="w-full">
         <div className="flex items-center justify-center h-64">
-          <Loader2 className="h-10 w-10 animate-spin text-primary-600" />
+          <Loader2 className="h-10 w-10 animate-spin text-primary-600 dark:text-primary-400" />
         </div>
       </div>
     )
@@ -249,21 +249,21 @@ export function PublishPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigate('/dashboard')}
-            className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+            className="p-2 rounded-xl text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
             aria-label="Go back"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">Publish Content</h1>
-            <p className="text-sm text-gray-500">Choose connected channels and schedule your multi-platform release</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">Publish Content</h1>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Choose connected channels and schedule your multi-platform release</p>
           </div>
         </div>
 
         {contentId && (
-          <div className="flex items-center gap-2 text-xs font-mono text-gray-500 bg-gray-100 px-3 py-1.5 rounded-lg self-start sm:self-auto">
+          <div className="flex items-center gap-2 text-xs font-mono text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-3 py-1.5 rounded-lg self-start sm:self-auto">
             <span>Content ID:</span>
-            <span className="font-semibold text-gray-700">{contentId.slice(0, 8)}...</span>
+            <span className="font-semibold text-gray-700 dark:text-gray-300">{contentId.slice(0, 8)}...</span>
           </div>
         )}
       </div>
@@ -273,21 +273,21 @@ export function PublishPage() {
         {/* Left Column: Channels (7 cols on lg) */}
         <div className="lg:col-span-7 space-y-4">
           <div className="card p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-800">
               <div>
-                <h2 className="font-semibold text-gray-900 text-base">Select Channels</h2>
-                <p className="text-xs text-gray-500">Target accounts synced via Buffer</p>
+                <h2 className="font-semibold text-gray-900 dark:text-gray-100 text-base">Select Channels</h2>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Target accounts synced via Buffer</p>
               </div>
               {channels.length > 0 && (
                 <div className="flex items-center gap-3">
-                  <span className="text-xs font-medium text-gray-500 hidden sm:inline">
+                  <span className="text-xs font-medium text-gray-500 dark:text-gray-400 hidden sm:inline">
                     {selectedChannels.length} of {channels.length} selected
                   </span>
                   {selectableChannels.length > 0 && (
                     <button
                       type="button"
                       onClick={handleSelectAllToggle}
-                      className="text-xs font-semibold text-primary-600 hover:text-primary-700 bg-primary-50 px-2.5 py-1 rounded-lg transition-colors"
+                      className="text-xs font-semibold text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 bg-primary-50 dark:bg-primary-900/40 px-2.5 py-1 rounded-lg transition-colors"
                     >
                       {selectedChannels.length === selectableChannels.length ? 'Deselect All' : 'Select All'}
                     </button>
@@ -299,8 +299,8 @@ export function PublishPage() {
             {channels.length === 0 ? (
               <div className="text-center py-10">
                 <Share2 className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-                <h3 className="font-medium text-gray-900">No channels connected</h3>
-                <p className="mt-1 text-sm text-gray-500 mb-4">Connect your Buffer account in Settings to publish to Instagram, Facebook, and LinkedIn</p>
+                <h3 className="font-medium text-gray-900 dark:text-gray-100">No channels connected</h3>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400 mb-4">Connect your Buffer account in Settings to publish to Instagram, Facebook, and LinkedIn</p>
                 <button className="btn-primary" onClick={() => navigate('/settings')}>
                   Connect Channels in Settings
                 </button>
@@ -321,20 +321,20 @@ export function PublishPage() {
           {/* Scheduling Card */}
           <div className="card p-5 sm:p-6 space-y-4">
             <div>
-              <h3 className="font-semibold text-gray-900 text-base">Publishing Schedule</h3>
-              <p className="text-xs text-gray-500">Deliver instantly or queue for optimal engagement</p>
+              <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-base">Publishing Schedule</h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Deliver instantly or queue for optimal engagement</p>
             </div>
 
             {/* Mode Toggle */}
-            <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl">
+            <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 dark:bg-gray-700 rounded-xl">
               <button
                 type="button"
                 onClick={() => { setScheduleMode('now'); setScheduleAt(null); }}
                 className={clsx(
                   'flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-sm font-medium transition-all',
                   scheduleMode === 'now'
-                    ? 'bg-white text-gray-900 shadow-xs'
-                    : 'text-gray-500 hover:text-gray-900'
+                    ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-xs'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
                 )}
               >
                 <Send className="h-4 w-4" />
@@ -349,8 +349,8 @@ export function PublishPage() {
                 className={clsx(
                   'flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-sm font-medium transition-all',
                   scheduleMode === 'later'
-                    ? 'bg-white text-gray-900 shadow-xs'
-                    : 'text-gray-500 hover:text-gray-900'
+                    ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-xs'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
                 )}
               >
                 <Clock className="h-4 w-4" />
@@ -360,43 +360,43 @@ export function PublishPage() {
 
             {/* Schedule Details */}
             {scheduleMode === 'later' && (
-              <div className="p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3 animate-slide-down">
-                <label className="block text-xs font-semibold text-gray-700">Quick Presets</label>
+              <div className="p-4 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl space-y-3 animate-slide-down">
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Quick Presets</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setPresetTime('1h')}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-gray-200 text-gray-700 hover:border-primary-400 hover:text-primary-600 transition-colors shadow-xs"
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors shadow-xs"
                   >
                     In 1 Hour
                   </button>
                   <button
                     type="button"
                     onClick={() => setPresetTime('3h')}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-gray-200 text-gray-700 hover:border-primary-400 hover:text-primary-600 transition-colors shadow-xs"
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors shadow-xs"
                   >
                     In 3 Hours
                   </button>
                   <button
                     type="button"
                     onClick={() => setPresetTime('tomorrow_morning')}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-gray-200 text-gray-700 hover:border-primary-400 hover:text-primary-600 transition-colors shadow-xs"
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors shadow-xs"
                   >
                     Tomorrow 9:00 AM
                   </button>
                   <button
                     type="button"
                     onClick={() => setPresetTime('tomorrow_evening')}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-gray-200 text-gray-700 hover:border-primary-400 hover:text-primary-600 transition-colors shadow-xs"
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors shadow-xs"
                   >
                     Tomorrow 6:00 PM
                   </button>
                 </div>
 
                 <div className="pt-2">
-                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">Custom Date & Time</label>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Custom Date & Time</label>
                   <div className="relative">
-                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500 pointer-events-none" />
                     <input
                       type="datetime-local"
                       value={scheduleAt ? format(scheduleAt, "yyyy-MM-dd'T'HH:mm") : ''}
@@ -405,7 +405,7 @@ export function PublishPage() {
                     />
                   </div>
                   {scheduleAt && (
-                    <p className="mt-2 text-xs text-primary-700 font-medium bg-primary-50 px-2.5 py-1 rounded-lg">
+                    <p className="mt-2 text-xs text-primary-700 dark:text-primary-300 font-medium bg-primary-50 dark:bg-primary-900/40 px-2.5 py-1 rounded-lg">
                       Scheduled for {format(scheduleAt, "MMM d, yyyy 'at' h:mm a")}
                     </p>
                   )}
@@ -415,16 +415,16 @@ export function PublishPage() {
           </div>
 
           {/* Action Card */}
-          <div className="card p-5 space-y-4 bg-white border border-gray-200">
+          <div className="card p-5 space-y-4 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
             <div>
-              <p className="text-sm font-semibold text-gray-900">
+              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                 {selectedChannels.length === 0 ? (
-                  <span className="text-gray-500 font-normal">Select channels to publish to</span>
+                  <span className="text-gray-500 dark:text-gray-400 font-normal">Select channels to publish to</span>
                 ) : (
-                  <span>Ready to publish to <strong className="text-primary-600">{selectedChannels.length} channel{selectedChannels.length !== 1 ? 's' : ''}</strong></span>
+                  <span>Ready to publish to <strong className="text-primary-600 dark:text-primary-400">{selectedChannels.length} channel{selectedChannels.length !== 1 ? 's' : ''}</strong></span>
                 )}
               </p>
-              <p className="text-xs text-gray-500 mt-0.5">
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                 {scheduleMode === 'later' && scheduleAt
                   ? `Scheduled to queue at ${format(scheduleAt, "MMM d, h:mm a")}`
                   : 'Posts will be sent immediately via Buffer API'}
@@ -460,41 +460,41 @@ export function PublishPage() {
       {/* Full-width Publishing History */}
       {attempts.length > 0 && (
         <div className="card overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-gray-200 flex items-center justify-between">
+          <div className="p-4 sm:p-5 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-gray-900 text-base">Publishing History</h2>
-              <p className="text-xs text-gray-500">Delivery status and retry attempts for this content</p>
+              <h2 className="font-semibold text-gray-900 dark:text-gray-100 text-base">Publishing History</h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Delivery status and retry attempts for this content</p>
             </div>
             <span className="badge badge-gray">{attempts.length} attempt{attempts.length !== 1 ? 's' : ''}</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-100 bg-gray-50/50">
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Channel</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Scheduled</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Published</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Attempts</th>
-                  <th className="px-5 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
+                <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50">
+                  <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Channel</th>
+                  <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
+                  <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Scheduled</th>
+                  <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Published</th>
+                  <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Attempts</th>
+                  <th className="px-5 py-3 text-right text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100 text-sm">
+              <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-sm">
                 {channels.map((channel) => {
                   const channelAttempts = attempts.filter((a) => a.channel_id === channel.id)
                   const latest = getLatestAttempt(channel.id)
                   const status = latest?.status
 
                   return (
-                    <tr key={channel.id} className="hover:bg-gray-50/50 transition-colors">
+                    <tr key={channel.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/50 transition-colors">
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className={clsx('w-8 h-8 rounded-lg flex items-center justify-center shadow-xs', platformColors[channel.platform] || 'bg-gray-700 text-white')}>
                             <PlatformIcon platform={channel.platform} className="h-4 w-4 text-white" />
                           </div>
                           <div>
-                            <p className="font-medium text-gray-900">{channel.account_name}</p>
-                            <p className="text-xs text-gray-500 capitalize">{channel.platform}</p>
+                            <p className="font-medium text-gray-900 dark:text-gray-100">{channel.account_name}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 capitalize">{channel.platform}</p>
                           </div>
                         </div>
                       </td>
@@ -503,34 +503,34 @@ export function PublishPage() {
                           <div className="space-y-1">
                             <span className={clsx(
                               'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border',
-                              status === 'sent' && 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                              status === 'failed' && 'bg-red-50 text-red-700 border-red-200',
-                              status === 'pending' && 'bg-amber-50 text-amber-700 border-amber-200',
-                              status === 'retrying' && 'bg-blue-50 text-blue-700 border-blue-200'
+                              status === 'sent' && 'bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+                              status === 'failed' && 'bg-red-50 dark:bg-red-900/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800',
+                              status === 'pending' && 'bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+                              status === 'retrying' && 'bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
                             )}>
                               <StatusIcon status={status} />
                               {statusConfig[status]?.label}
                             </span>
                             {status === 'failed' && latest?.error && (
-                              <p className="text-xs text-red-600 max-w-xs truncate" title={latest.error}>
+                              <p className="text-xs text-red-600 dark:text-red-400 max-w-xs truncate" title={latest.error}>
                                 {latest.error}
                               </p>
                             )}
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-gray-100 text-gray-500 border-gray-200">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700">
                             <MinusCircle className="h-3 w-3" />
                             Not Selected
                           </span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-gray-500">
+                      <td className="px-5 py-3.5 text-xs text-gray-500 dark:text-gray-400">
                         {latest?.scheduled_at ? formatDistanceToNow(new Date(latest.scheduled_at), { addSuffix: true }) : '—'}
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-gray-500">
+                      <td className="px-5 py-3.5 text-xs text-gray-500 dark:text-gray-400">
                         {latest?.published_at ? formatDistanceToNow(new Date(latest.published_at), { addSuffix: true }) : '—'}
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-gray-500">
+                      <td className="px-5 py-3.5 text-xs text-gray-500 dark:text-gray-400">
                         <span className="font-mono">{channelAttempts.length}</span>
                       </td>
                       <td className="px-5 py-3.5 text-right">

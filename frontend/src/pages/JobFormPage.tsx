@@ -157,20 +157,20 @@ function ReferencePickerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
-      <div className="bg-white rounded-xl max-w-3xl w-full max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-        <div className="p-4 border-b border-gray-200 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-gray-900">Select Reference Images</h2>
+      <div className="bg-white dark:bg-gray-900 rounded-xl max-w-3xl w-full max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
+        <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Select Reference Images</h2>
           <div className="flex items-center gap-2">
-            <span className="text-sm text-gray-500">{selectedIds.length} selected</span>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+            <span className="text-sm text-gray-500 dark:text-gray-400">{selectedIds.length} selected</span>
+            <button onClick={onClose} className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400">
               <X className="h-5 w-5" />
             </button>
           </div>
         </div>
 
-        <div className="p-4 border-b border-gray-200 space-y-3">
+        <div className="p-4 border-b border-gray-200 dark:border-gray-700 space-y-3">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 dark:text-gray-500" />
             <input type="text" value={searchQuery} onChange={e => { setSearchQuery(e.target.value); setPage(1); }}
               placeholder="Search by prompt, tags..." className="input pl-10" />
           </div>
@@ -188,10 +188,10 @@ function ReferencePickerModal({
         <div className="flex-1 overflow-y-auto p-4">
           {isLoading ? (
             <div className="flex items-center justify-center h-48">
-              <Loader2 className="h-8 w-8 animate-spin text-primary-600" />
+              <Loader2 className="h-8 w-8 animate-spin text-primary-600 dark:text-primary-400" />
             </div>
           ) : images.length === 0 ? (
-            <div className="text-center py-12 text-gray-500">
+            <div className="text-center py-12 text-gray-500 dark:text-gray-400">
               <Image className="h-12 w-12 mx-auto mb-2" />
               <p>No images found</p>
             </div>
@@ -200,7 +200,7 @@ function ReferencePickerModal({
               {images.map((image) => (
                 <button key={image.id} onClick={() => onToggle(image.id)}
                   className={`relative group cursor-pointer rounded-lg overflow-hidden border-2 transition-all ${
-                    isSelected(image.id) ? 'ring-2 ring-primary-500 border-primary-500' : 'border-transparent hover:border-gray-300'
+                    isSelected(image.id) ? 'ring-2 ring-primary-500 border-primary-500' : 'border-transparent hover:border-gray-300 dark:hover:border-gray-600'
                   }`}>
                   <div className="aspect-square relative">
                     <img src={image.thumbnail_url || image.url} alt={image.prompt} className="w-full h-full object-cover" loading="lazy" />
@@ -209,19 +209,19 @@ function ReferencePickerModal({
                     )}
                     {isSelected(image.id) && (
                       <div className="absolute inset-0 bg-primary-600/30 flex items-center justify-center">
-                        <Check className="h-8 w-8 text-primary-600" />
+                        <Check className="h-8 w-8 text-primary-600 dark:text-primary-400" />
                       </div>
                     )}
                   </div>
-                  <div className="p-1.5 text-xs text-gray-600 truncate">{image.prompt}</div>
+                  <div className="p-1.5 text-xs text-gray-600 dark:text-gray-400 truncate">{image.prompt}</div>
                 </button>
               ))}
             </div>
           )}
 
           {totalPages > 1 && (
-            <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between">
-              <span className="text-sm text-gray-500">Page {page} of {totalPages}</span>
+            <div className="px-4 py-3 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+              <span className="text-sm text-gray-500 dark:text-gray-400">Page {page} of {totalPages}</span>
               <div className="flex gap-2">
                 <button onClick={() => setPage(prev => Math.max(1, prev - 1))} disabled={page === 1} className="btn-secondary text-sm">Previous</button>
                 <button onClick={() => setPage(prev => Math.min(totalPages, prev + 1))} disabled={page === totalPages} className="btn-secondary text-sm">Next</button>
@@ -230,7 +230,7 @@ function ReferencePickerModal({
           )}
         </div>
 
-        <div className="p-4 border-t border-gray-200 flex justify-end gap-2">
+        <div className="p-4 border-t border-gray-200 dark:border-gray-700 flex justify-end gap-2">
           <button onClick={onClose} className="btn-secondary">Cancel</button>
           <button onClick={onClose} className="btn-primary">Done</button>
         </div>
@@ -651,10 +651,10 @@ export function JobFormPage() {
               <ArrowLeft className="h-5 w-5" />
             </button>
             <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
                 {jobType === 'blog' ? 'Write Blog Post' : 'Create Social Post'}
               </h1>
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-gray-500 dark:text-gray-400">
                 {jobType === 'blog'
                   ? 'Generate a comprehensive blog article with matching AI visuals'
                   : 'Generate tailored posts for Instagram, Facebook & LinkedIn'}
@@ -662,7 +662,7 @@ export function JobFormPage() {
             </div>
           </div>
 
-          <div className="inline-flex rounded-xl bg-gray-100 p-1 self-start sm:self-auto" role="tablist" aria-label="Content type">
+          <div className="inline-flex rounded-xl bg-gray-100 dark:bg-gray-700 p-1 self-start sm:self-auto" role="tablist" aria-label="Content type">
             {(
               [
                 { value: 'post', label: 'Social Post' },
@@ -682,8 +682,8 @@ export function JobFormPage() {
                 className={clsx(
                   'px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all',
                   jobType === option.value
-                    ? 'bg-white text-gray-900 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-800'
+                    ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-sm'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                 )}
               >
                 {option.label}
@@ -697,14 +697,14 @@ export function JobFormPage() {
           <div className="lg:col-span-8 space-y-6">
             <form onSubmit={handleSubmit(onSubmit)} className="card p-6 sm:p-7 space-y-6" noValidate>
           <div className="space-y-4">
-            <h2 className="text-lg font-semibold text-gray-900">Content Details</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Content Details</h2>
 
             <div>
               <label htmlFor="title" className="label">Title *</label>
               <input {...register('title')} id="title" type="text" className="input"
                 placeholder={jobType === 'blog' ? 'e.g., "The Future of AI in Content Marketing"' : 'e.g., "Announcing Our New Feature"'}
                 disabled={isSubmitting} aria-invalid={!!errors.title} />
-              {errors.title && <p className="mt-1 text-sm text-red-600">{errors.title.message}</p>}
+              {errors.title && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.title.message}</p>}
             </div>
 
             <div>
@@ -712,8 +712,8 @@ export function JobFormPage() {
               <textarea {...register('topic')} id="topic" rows={3} className="input"
                 placeholder={jobType === 'blog' ? 'Describe the main topic, key points, and angle...' : 'Describe the announcement, event, or message...'}
                 disabled={isSubmitting} aria-invalid={!!errors.topic} />
-              {errors.topic && <p className="mt-1 text-sm text-red-600">{errors.topic.message}</p>}
-              <p className="mt-1 text-sm text-gray-500">Be specific — the AI uses this to create a detailed brief.</p>
+              {errors.topic && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.topic.message}</p>}
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Be specific — the AI uses this to create a detailed brief.</p>
             </div>
 
             {/* Source document attachment */}
@@ -724,7 +724,7 @@ export function JobFormPage() {
                   <button
                     type="button"
                     onClick={removeSourceFile}
-                    className="text-xs text-red-600 hover:text-red-800 underline"
+                    className="text-xs text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-200 underline"
                     disabled={isSubmitting || sourceFileUploading || sourceFileExtracting}
                   >
                     Remove
@@ -735,7 +735,7 @@ export function JobFormPage() {
               {!sourceFile ? (
                 <>
                   <div
-                    className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 border-dashed border-gray-300 bg-gray-50/50 text-sm text-gray-600 hover:border-primary-300 hover:bg-primary-50/50 transition-colors"
+                    className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 bg-gray-50/50 dark:bg-gray-800/50 text-sm text-gray-600 dark:text-gray-400 hover:border-primary-300 hover:bg-primary-50/50 dark:hover:bg-primary-900/50 transition-colors"
                     role="button"
                     onClick={() => {
                       const input = document.querySelector(`input[type="file"][accept="${SOURCE_FILE_ACCEPT}"]`) as HTMLInputElement | null
@@ -745,7 +745,7 @@ export function JobFormPage() {
                     <span className="text-lg">+</span>
                     <span>Upload source file (.md, .txt, .csv, .pdf, .pptx, .docx)</span>
                   </div>
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                     Max 5 MB · .md, .markdown, .txt, .pdf, .pptx, .docx, .csv · AI uses the first 12,000 characters.
                   </p>
                   <input
@@ -756,10 +756,10 @@ export function JobFormPage() {
                   />
                 </>
               ) : (
-                <div className="flex items-center gap-3 px-4 py-3 rounded-lg border border-primary-200 bg-primary-50">
+                <div className="flex items-center gap-3 px-4 py-3 rounded-lg border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/40">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-primary-700">📄</span>
-                    <span className="text-sm font-medium text-primary-800 truncate max-w-[200px]" title={sourceFileName}>
+                    <span className="text-sm text-primary-700 dark:text-primary-300">📄</span>
+                    <span className="text-sm font-medium text-primary-800 dark:text-primary-200 truncate max-w-[200px]" title={sourceFileName}>
                       {sourceFileName}
                     </span>
                     <span className="text-xs text-primary-500">{((sourceFile?.size || 0) / 1024).toFixed(1)} KB</span>
@@ -771,11 +771,11 @@ export function JobFormPage() {
                     <span className="text-xs text-primary-500 animate-pulse">Uploading context…</span>
                   )}
                   {sourceFileText.length > SOURCE_AI_CONTEXT_CHARS ? (
-                    <p className="mt-1 text-xs text-amber-600">
+                    <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
                       {sourceFileText.length.toLocaleString()} characters — AI uses the first 12,000.
                     </p>
                   ) : (
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                       The AI will ground the post/blog in this document when generating content.
                       {sourceFileText && ` (${sourceFileText.length.toLocaleString()} characters)`}
                     </p>
@@ -786,8 +786,8 @@ export function JobFormPage() {
 
             {/* Instagram Post Type (only for blog + Instagram) */}
             {showInstagramOptions && (
-              <div className="space-y-4 border-t border-purple-200 pt-6 bg-purple-5">
-                <h2 className="text-lg font-semibold text-gray-900">Instagram Post Settings</h2>
+              <div className="space-y-4 border-t border-purple-200 dark:border-purple-800 pt-6 bg-purple-5">
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Instagram Post Settings</h2>
 
                 <div>
                   <label htmlFor="instagram_post_type" className="label">Post Type</label>
@@ -804,17 +804,17 @@ export function JobFormPage() {
                         className={clsx(
                           'flex flex-col items-center gap-1 px-3 py-2 rounded-lg border-2 text-sm font-medium transition-all min-w-[80px]',
                           instagramPostType === opt.value
-                            ? 'border-purple-500 bg-purple-50 text-purple-700'
-                            : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                            ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300'
+                            : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'
                         )} disabled={isSubmitting}
                       >
                         <span className="text-lg">{opt.icon}</span>
                         <span>{opt.label}</span>
-                        <span className="text-xs text-gray-400">{opt.desc}</span>
+                        <span className="text-xs text-gray-400 dark:text-gray-500">{opt.desc}</span>
                       </button>
                     ))}
                   </div>
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                     The AI will optimize the Instagram caption and image aspect ratio for {instagramPostType}.
                   </p>
                 </div>
@@ -831,7 +831,7 @@ export function JobFormPage() {
                     value={instagramCoverImageUrl}
                     onChange={(e) => setInstagramCoverImageUrl(e.target.value)}
                   />
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                     Optional cover image URL for Instagram stories and reels.
                   </p>
                 </div>
@@ -869,31 +869,31 @@ export function JobFormPage() {
                   AI Generate
                 </button>
               </div>
-              <p className="mt-1 text-sm text-gray-500">Optional: Keywords to include for SEO and Meta Ads targeting.</p>
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Optional: Keywords to include for SEO and Meta Ads targeting.</p>
             </div>
           </div>
 
           {/* AI Keyword Generator Modal */}
           {showKeywordGenerator && (
             <div className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center bg-black/50 p-4">
-              <div className="bg-white rounded-xl shadow-xl max-w-lg w-full overflow-hidden">
-                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-                  <h2 className="text-lg font-semibold text-gray-900">Generate SEO Keywords</h2>
+              <div className="bg-white dark:bg-gray-900 rounded-xl shadow-xl max-w-lg w-full overflow-hidden">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                  <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Generate SEO Keywords</h2>
                   <button
                     type="button"
                     onClick={() => setShowKeywordGenerator(false)}
-                    className="text-gray-400 hover:text-gray-600"
+                    className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
                   >
                     ✕
                   </button>
                 </div>
                 <div className="p-6 space-y-4">
-                  <p className="text-sm text-gray-600">
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
                     Generate AI-powered SEO keywords based on your topic, prompt, and source document. These will be added to your keywords field for Meta Ads targeting.
                   </p>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                       Additional Prompt (optional)
                     </label>
                     <textarea
@@ -905,11 +905,11 @@ export function JobFormPage() {
                     />
                   </div>
 
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-gray-500 dark:text-gray-400">
                     Keywords will be generated from: Topic, Image Description, Source Document, and your additional prompt.
                   </div>
 
-                  <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
+                  <div className="flex justify-end gap-3 pt-2 border-t border-gray-100 dark:border-gray-800">
                     <button
                       type="button"
                       onClick={() => setShowKeywordGenerator(false)}
@@ -942,20 +942,20 @@ export function JobFormPage() {
             </div>
           )}
 
-          <div className="space-y-4 border-t border-gray-200 pt-6">
+          <div className="space-y-4 border-t border-gray-200 dark:border-gray-700 pt-6">
             <div>
               <label className="label">Platforms</label>
               <div className="flex flex-wrap gap-2">
                 {PLATFORM_OPTIONS.filter((platform) => jobType !== 'blog' || platform.value !== 'instagram').map((platform) => (
                   <button key={platform.value} type="button" onClick={() => handlePlatformToggle(platform.value)}
                     className={clsx('flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 text-sm font-medium transition-all',
-                      selectedPlatforms.includes(platform.value) ? 'border-primary-500 bg-primary-50 text-primary-700 shadow-sm' : 'border-gray-200 text-gray-600 hover:border-gray-300')} disabled={isSubmitting}>
+                      selectedPlatforms.includes(platform.value) ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 shadow-sm' : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600')} disabled={isSubmitting}>
                     <PlatformIcon platform={platform.value} className="h-4 w-4" />
                     <span>{platform.label}</span>
                   </button>
                 ))}
               </div>
-              {selectedPlatforms.length === 0 && <p className="mt-1 text-sm text-yellow-600">Select at least one platform for publishing.</p>}
+              {selectedPlatforms.length === 0 && <p className="mt-1 text-sm text-yellow-600 dark:text-yellow-400">Select at least one platform for publishing.</p>}
             </div>
 
             {/* Generate Image Toggle */}
@@ -965,12 +965,12 @@ export function JobFormPage() {
                   {...register('generate_image')}
                   id="generate_image"
                   type="checkbox"
-                  className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting}
+                  className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary-600 dark:text-primary-400 focus:ring-primary-500" disabled={isSubmitting}
                 />
-                <label htmlFor="generate_image" className="text-sm font-semibold text-gray-700">
+                <label htmlFor="generate_image" className="text-sm font-semibold text-gray-700 dark:text-gray-300">
                   Generate AI Image
                 </label>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-500 dark:text-gray-400">
                   {generateImage ? 'Image will be created alongside your content' : 'Skip image generation (text only)'}
                 </p>
               </div>
@@ -978,13 +978,13 @@ export function JobFormPage() {
 
             {generateImage && (
               <>
-                <h2 className="text-lg font-semibold text-gray-900">Image Settings</h2>
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Image Settings</h2>
 
             <div>
               <label htmlFor="image_description" className="label">Image Description</label>
               <textarea {...register('image_description')} id="image_description" rows={2} className="input"
                 placeholder="Describe the image you want (style, colors, composition, elements...)" disabled={isSubmitting} />
-              <p className="mt-1 text-sm text-gray-500">Optional: The AI will create a detailed image prompt from your content.</p>
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Optional: The AI will create a detailed image prompt from your content.</p>
             </div>
 
             <div>
@@ -995,7 +995,7 @@ export function JobFormPage() {
               {selectedPlatforms.length === 0 ? (
                 jobType === 'blog' ? (
                   <div>
-                    <p className="text-xs text-gray-500 mb-2">
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
                       Blog featured image — choose an aspect ratio:
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -1009,26 +1009,26 @@ export function JobFormPage() {
                             className={clsx(
                               'flex items-center gap-2 px-4 py-2 rounded-lg border-2 text-sm font-medium transition-all',
                               isSelected
-                                ? 'border-primary-500 bg-primary-50 text-primary-700'
-                                : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                                ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300'
+                                : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'
                             )} disabled={isSubmitting}>
                             {ratio.label}
                           </button>
                         )
                       })}
                     </div>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                       Leave empty to auto-select Square (1:1) for your blog featured image.
                     </p>
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-3 text-sm text-gray-500">
+                  <div className="rounded-lg border border-dashed border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
                     Select one or more platforms above to choose aspect ratios tailored to each platform&apos;s size limits.
                   </div>
                 )
               ) : selectedPlatforms.length === 1 ? (
                 <>
-                  <div className="mb-2 flex items-center gap-2 text-xs text-gray-500">
+                  <div className="mb-2 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
                     <PlatformIcon platform={selectedPlatforms[0]} className="h-3.5 w-3.5" />
                     <span>{PLATFORM_ASPECT_RATIO_CONFIG[selectedPlatforms[0]].limitHint}</span>
                   </div>
@@ -1044,18 +1044,18 @@ export function JobFormPage() {
                           className={clsx(
                             'flex items-center gap-2 px-4 py-2 rounded-lg border-2 text-sm font-medium transition-all',
                             isSelected
-                              ? 'border-primary-500 bg-primary-50 text-primary-700'
-                              : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                              ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300'
+                              : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'
                           )} disabled={isSubmitting}>
                           <span>{ASPECT_RATIO_LABEL_MAP[ratio]}</span>
                           {note && ratio === '9:16' ? null : note && (
-                            <span className="text-xs font-normal text-gray-400">({note})</span>
+                            <span className="text-xs font-normal text-gray-400 dark:text-gray-500">({note})</span>
                           )}
                         </button>
                       )
                     })}
                   </div>
-                  <p className="mt-1 text-sm text-gray-500">
+                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                     Leave empty to auto-select the recommended ratio ({PLATFORM_ASPECT_RATIO_CONFIG[selectedPlatforms[0]].recommended}) for {PLATFORM_ASPECT_RATIO_CONFIG[selectedPlatforms[0]].label}.
                   </p>
                 </>
@@ -1066,13 +1066,13 @@ export function JobFormPage() {
                       const cfg = PLATFORM_ASPECT_RATIO_CONFIG[platform]
                       const selectedRatio = platformAspectRatios[platform]
                       return (
-                        <div key={platform} className="rounded-xl border border-gray-200 bg-gray-50/60 p-3.5 space-y-2.5">
+                        <div key={platform} className="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-800/60 p-3.5 space-y-2.5">
                           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                            <div className="flex items-center gap-2 font-medium text-sm text-gray-900">
+                            <div className="flex items-center gap-2 font-medium text-sm text-gray-900 dark:text-gray-100">
                               <PlatformIcon platform={platform} className="h-4 w-4" />
                               <span>{cfg.label}</span>
                             </div>
-                            <span className="text-xs text-gray-500">{cfg.limitHint}</span>
+                            <span className="text-xs text-gray-500 dark:text-gray-400">{cfg.limitHint}</span>
                           </div>
                           <div className="flex flex-wrap gap-2">
                             <button
@@ -1081,8 +1081,8 @@ export function JobFormPage() {
                               className={clsx(
                                 'px-3 py-1.5 rounded-lg border-2 text-xs sm:text-sm font-medium transition-all',
                                 !selectedRatio
-                                  ? 'border-primary-500 bg-primary-50 text-primary-700'
-                                  : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                                  ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300'
+                                  : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'
                               )}
                               disabled={isSubmitting}
                             >
@@ -1098,8 +1098,8 @@ export function JobFormPage() {
                                   className={clsx(
                                     'px-3 py-1.5 rounded-lg border-2 text-xs sm:text-sm font-medium transition-all',
                                     isSelected
-                                      ? 'border-primary-500 bg-primary-50 text-primary-700'
-                                      : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                                      ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300'
+                                      : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'
                                   )}
                                   disabled={isSubmitting}
                                 >
@@ -1112,7 +1112,7 @@ export function JobFormPage() {
                       )
                     })}
                   </div>
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
                     Each selected platform receives an image matching its own size limit (e.g., Story/Reel 9:16 for Instagram/Facebook, Landscape 1.91:1 for LinkedIn). Platforms sharing the same ratio reuse one generated image.
                   </p>
                 </div>
@@ -1121,16 +1121,16 @@ export function JobFormPage() {
           </>)}
 
             {/* Brand Kit Options */}
-            <div className="border-t border-gray-200 pt-6">
+            <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
               <div className="flex items-center justify-between pt-2">
                 <div className="flex items-center gap-3">
                   <input
                     {...register('include_logo')}
                     id="include_logo"
                     type="checkbox"
-                    className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting}
+                    className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary-600 dark:text-primary-400 focus:ring-primary-500" disabled={isSubmitting}
                   />
-                  <label htmlFor="include_logo" className="text-sm font-semibold text-gray-700">
+                  <label htmlFor="include_logo" className="text-sm font-semibold text-gray-700 dark:text-gray-300">
                     Include Logo
                   </label>
                 </div>
@@ -1141,9 +1141,9 @@ export function JobFormPage() {
                     })}
                     id="include_address"
                     type="checkbox"
-                    className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting}
+                    className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary-600 dark:text-primary-400 focus:ring-primary-500" disabled={isSubmitting}
                   />
-                  <label htmlFor="include_address" className="text-sm font-semibold text-gray-700">
+                  <label htmlFor="include_address" className="text-sm font-semibold text-gray-700 dark:text-gray-300">
                     Include Address
                   </label>
                 </div>
@@ -1153,25 +1153,25 @@ export function JobFormPage() {
                   {...register('include_company_name')}
                   id="include_company_name"
                   type="checkbox"
-                  className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting}
+                  className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary-600 dark:text-primary-400 focus:ring-primary-500" disabled={isSubmitting}
                 />
-                <label htmlFor="include_company_name" className="text-sm font-semibold text-gray-700">
+                <label htmlFor="include_company_name" className="text-sm font-semibold text-gray-700 dark:text-gray-300">
                   Include Company Name
                 </label>
-                <p className="text-xs text-gray-500">Add company name to top-left corner</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Add company name to top-left corner</p>
               </div>
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 Brand elements are composited onto generated images. Logo &amp; company name are enabled by default; address is auto-enabled for launch/event posts.
               </p>
             </div>
 
             {jobType !== 'blog' && (
-              <div className="border-t border-gray-200 pt-6">
+              <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <input {...register('use_references')} id="use_references" type="checkbox"
-                      className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting} />
-                    <label htmlFor="use_references" className="text-sm text-gray-700">Use reference images from library</label>
+                      className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary-600 dark:text-primary-400 focus:ring-primary-500" disabled={isSubmitting} />
+                    <label htmlFor="use_references" className="text-sm text-gray-700 dark:text-gray-300">Use reference images from library</label>
                   </div>
                   {useReferences && selectedReferenceIds.length > 0 && (
                     <span className="badge badge-primary">{selectedReferenceIds.length} reference{selectedReferenceIds.length !== 1 ? 's' : ''} selected</span>
@@ -1183,9 +1183,9 @@ export function JobFormPage() {
                     {selectedReferenceIds.length > 0 && (
                       <div className="flex flex-wrap gap-2">
                         {selectedReferenceIds.map((id) => (
-                          <span key={id} className="flex items-center gap-1 px-3 py-1 bg-primary-50 text-primary-700 rounded-full text-sm">
+                          <span key={id} className="flex items-center gap-1 px-3 py-1 bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 rounded-full text-sm">
                             Reference #{id.slice(0, 8)}
-                            <button onClick={() => setSelectedReferenceIds(prev => prev.filter(x => x !== id))} className="ml-1 hover:text-primary-900">✕</button>
+                            <button onClick={() => setSelectedReferenceIds(prev => prev.filter(x => x !== id))} className="ml-1 hover:text-primary-900 dark:hover:text-primary-300">✕</button>
                           </span>
                         ))}
                       </div>
@@ -1195,7 +1195,7 @@ export function JobFormPage() {
                       type="button"
                       onClick={() => { setRefPage(1); setShowReferencePicker(true); }}
                       className={clsx('w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 text-sm font-medium transition-colors',
-                        'border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50')}
+                        'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800')}
                       disabled={isSubmitting}
                     >
                       <Image className="h-4 w-4" />
@@ -1207,7 +1207,7 @@ export function JobFormPage() {
             )}
               </div>
 
-          <div className="flex justify-end gap-3 border-t border-gray-200 pt-6">
+          <div className="flex justify-end gap-3 border-t border-gray-200 dark:border-gray-700 pt-6">
             <button type="button" onClick={() => navigate('/dashboard')} className="btn-secondary" disabled={isSubmitting}>Cancel</button>
             <button type="submit" className="btn-primary" disabled={isSubmitting || (jobType !== 'blog' && generateImage && selectedPlatforms.length === 0)}>
               {isSubmitting ? (
@@ -1228,28 +1228,28 @@ export function JobFormPage() {
 
       {/* Right Sidebar Guide (4 cols on lg) */}
       <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
-        <div className="card p-5 bg-primary-50/70 border border-primary-100 rounded-2xl space-y-4">
-          <div className="flex items-center gap-2 text-primary-800 font-semibold text-sm">
-            <Sparkles className="h-4 w-4 text-primary-600" />
+        <div className="card p-5 bg-primary-50/70 dark:bg-primary-900/30 border border-primary-100 dark:border-primary-800 rounded-2xl space-y-4">
+          <div className="flex items-center gap-2 text-primary-800 dark:text-primary-200 font-semibold text-sm">
+            <Sparkles className="h-4 w-4 text-primary-600 dark:text-primary-400" />
             <span>AI Pipeline Workflow</span>
           </div>
-          <ol className="space-y-2.5 text-xs text-primary-950 font-medium">
+          <ol className="space-y-2.5 text-xs text-primary-900 dark:text-primary-100 font-medium">
             <li className="flex items-start gap-2">
-              <span className="w-5 h-5 rounded-full bg-primary-200 text-primary-800 flex items-center justify-center text-xs flex-shrink-0">1</span>
+              <span className="w-5 h-5 rounded-full bg-primary-200 dark:bg-primary-800 text-primary-800 dark:text-primary-100 flex items-center justify-center text-xs flex-shrink-0">1</span>
               <span><strong>Prompt Expansion:</strong> AI analyzes your topic and brand voice</span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="w-5 h-5 rounded-full bg-primary-200 text-primary-800 flex items-center justify-center text-xs flex-shrink-0">2</span>
+              <span className="w-5 h-5 rounded-full bg-primary-200 dark:bg-primary-800 text-primary-800 dark:text-primary-100 flex items-center justify-center text-xs flex-shrink-0">2</span>
               <span><strong>Content Draft:</strong> Writes tailored copy for each selected platform</span>
             </li>
             {generateImage && (
               <li className="flex items-start gap-2">
-                <span className="w-5 h-5 rounded-full bg-primary-200 text-primary-800 flex items-center justify-center text-xs flex-shrink-0">3</span>
+                <span className="w-5 h-5 rounded-full bg-primary-200 dark:bg-primary-800 text-primary-800 dark:text-primary-100 flex items-center justify-center text-xs flex-shrink-0">3</span>
                 <span><strong>Image Generation:</strong> Renders imagery matched to aspect ratios</span>
               </li>
             )}
             <li className="flex items-start gap-2">
-              <span className="w-5 h-5 rounded-full bg-primary-200 text-primary-800 flex items-center justify-center text-xs flex-shrink-0">
+              <span className="w-5 h-5 rounded-full bg-primary-200 dark:bg-primary-800 text-primary-800 dark:text-primary-100 flex items-center justify-center text-xs flex-shrink-0">
                 {jobType !== 'blog' && generateImage ? '4' : '3'}
               </span>
               <span><strong>Human Review:</strong> Edit, regenerate, or publish directly</span>
@@ -1257,9 +1257,9 @@ export function JobFormPage() {
           </ol>
         </div>
 
-        <div className="card p-5 rounded-2xl border border-gray-200 space-y-3">
-          <h4 className="font-semibold text-gray-900 text-sm">Tips for Great Results</h4>
-          <ul className="space-y-2 text-xs text-gray-600 leading-relaxed">
+        <div className="card p-5 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-3">
+          <h4 className="font-semibold text-gray-900 dark:text-gray-100 text-sm">Tips for Great Results</h4>
+          <ul className="space-y-2 text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
             <li>• <strong>Be descriptive:</strong> Mention concrete details, target outcomes, or themes.</li>
             <li>• <strong>Source context:</strong> Upload notes or briefs to ground the AI generation in factual data.</li>
             <li>• <strong>Aspect ratios:</strong> Choose 1:1 for Instagram feed, 4:5 for LinkedIn/FB, and 9:16 for Stories/Reels.</li>

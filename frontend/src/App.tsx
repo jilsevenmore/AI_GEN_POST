@@ -21,6 +21,7 @@ import { GoogleCallbackPage } from './pages/GoogleCallbackPage'
 import { SeoPage } from './pages/SeoPage'
 import { SeoContentDetailPage } from './pages/SeoContentDetailPage'
 import { useAuth } from './hooks/useAuth'
+import { ThemeProvider } from './providers/ThemeProvider'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth()
@@ -60,7 +61,7 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <>
+    <ThemeProvider>
       <Routes>
         {/* Public auth routes */}
         <Route path="/login" element={
@@ -112,6 +113,6 @@ export default function App() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </>
+    </ThemeProvider>
   )
 }

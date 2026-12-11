@@ -27,9 +27,9 @@ const icons: Record<ToastType, React.ComponentType<{ className?: string }>> = {
 }
 
 const styles: Record<ToastType, string> = {
-  success: 'bg-white border-emerald-200 text-emerald-800',
-  error:   'bg-white border-red-200 text-red-800',
-  info:    'bg-white border-blue-200 text-blue-800',
+  success: 'bg-white dark:bg-gray-900 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200',
+  error:   'bg-white dark:bg-gray-900 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200',
+  info:    'bg-white dark:bg-gray-900 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200',
 }
 
 const iconStyles: Record<ToastType, string> = {
@@ -64,7 +64,7 @@ function ToastItem({ toast, onRemove }: { toast: Toast; onRemove: (id: string) =
       <p className="text-sm font-medium flex-1">{toast.message}</p>
       <button
         onClick={() => onRemove(toast.id)}
-        className="text-gray-400 hover:text-gray-600 flex-shrink-0"
+        className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400 flex-shrink-0"
         aria-label="Dismiss"
       >
         <X className="h-4 w-4" />

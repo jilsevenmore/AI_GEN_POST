@@ -25,16 +25,16 @@ interface CalendarEventCardProps {
 }
 
 const sourceConfig: Record<string, { label: string; color: string; bg: string; icon: React.ComponentType<{ className?: string }> }> = {
-  google: { label: 'Google', color: 'text-blue-700', bg: 'bg-blue-50', icon: Calendar },
-  gujarati: { label: 'Gujarati', color: 'text-orange-700', bg: 'bg-orange-50', icon: Sparkles },
-  hindi: { label: 'Hindi', color: 'text-green-700', bg: 'bg-green-50', icon: Sparkles },
+  google: { label: 'Google', color: 'text-blue-700 dark:text-blue-300', bg: 'bg-blue-50 dark:bg-blue-900/40', icon: Calendar },
+  gujarati: { label: 'Gujarati', color: 'text-orange-700 dark:text-orange-300', bg: 'bg-orange-50 dark:bg-orange-900/40', icon: Sparkles },
+  hindi: { label: 'Hindi', color: 'text-green-700 dark:text-green-300', bg: 'bg-green-50 dark:bg-green-900/40', icon: Sparkles },
 }
 
 const typeConfig: Record<string, { label: string; color: string }> = {
-  festival: { label: 'Festival', color: 'text-purple-700' },
-  birthday: { label: 'Birthday', color: 'text-pink-700' },
-  meeting: { label: 'Meeting', color: 'text-blue-700' },
-  reminder: { label: 'Reminder', color: 'text-gray-700' },
+  festival: { label: 'Festival', color: 'text-purple-700 dark:text-purple-300' },
+  birthday: { label: 'Birthday', color: 'text-pink-700 dark:text-pink-300' },
+  meeting: { label: 'Meeting', color: 'text-blue-700 dark:text-blue-300' },
+  reminder: { label: 'Reminder', color: 'text-gray-700 dark:text-gray-300' },
 }
 
 export function CalendarEventCard({ event, onGeneratePost }: CalendarEventCardProps) {
@@ -47,7 +47,7 @@ export function CalendarEventCard({ event, onGeneratePost }: CalendarEventCardPr
   const isPast = start < new Date(new Date().setHours(0, 0, 0, 0))
 
   return (
-    <div className="card p-4 hover:border-primary-200 transition-colors border border-gray-100/50 rounded-2xl group">
+    <div className="card p-4 hover:border-primary-200 dark:hover:border-primary-800 transition-colors border border-gray-100/50 dark:border-gray-800/50 rounded-2xl group">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
         <div className="flex items-center gap-2">
           <span
@@ -63,7 +63,7 @@ export function CalendarEventCard({ event, onGeneratePost }: CalendarEventCardPr
           <span
             className={clsx(
               'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium',
-              'bg-gray-100 text-gray-700'
+              'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
             )}
           >
             <Clock className="h-3 w-3" />
@@ -74,7 +74,7 @@ export function CalendarEventCard({ event, onGeneratePost }: CalendarEventCardPr
           <span
             className={clsx(
               'inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium',
-              'bg-purple-50 text-purple-700'
+              'bg-purple-50 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300'
             )}
           >
             <Sparkles className="h-3 w-3" />
@@ -83,15 +83,15 @@ export function CalendarEventCard({ event, onGeneratePost }: CalendarEventCardPr
         )}
       </div>
 
-      <h3 className="text-sm font-semibold text-gray-900 leading-tight">{event.title}</h3>
+      <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 leading-tight">{event.title}</h3>
 
       {event.tithi && (
-        <p className="mt-1 text-xs text-gray-500 font-medium">
-          <span className="font-semibold text-gray-700">Tithi:</span> {event.tithi}
+        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 font-medium">
+          <span className="font-semibold text-gray-700 dark:text-gray-300">Tithi:</span> {event.tithi}
         </p>
       )}
 
-      <div className="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-gray-500">
+      <div className="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
         <span>
           <Calendar className="h-3.5 w-3.5 mr-1.5" />
           {dateStr} {event.is_all_day ? '' : `• ${timeStr}`}
@@ -104,7 +104,7 @@ export function CalendarEventCard({ event, onGeneratePost }: CalendarEventCardPr
       </div>
 
       {event.location && (
-        <p className="mt-2 text-xs text-gray-400 truncate max-w-xs">
+        <p className="mt-2 text-xs text-gray-400 dark:text-gray-500 truncate max-w-xs">
           {event.location}
         </p>
       )}

@@ -229,8 +229,8 @@ export function LibraryPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Image Library</h1>
-          <p className="text-gray-500">Browse and manage your approved images</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Image Library</h1>
+          <p className="text-gray-500 dark:text-gray-400">Browse and manage your approved images</p>
         </div>
         <button
           type="button"
@@ -246,7 +246,7 @@ export function LibraryPage() {
       <div className="card p-4 space-y-4">
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 dark:text-gray-500" />
             <input
               type="text"
               value={searchQuery}
@@ -273,9 +273,9 @@ export function LibraryPage() {
                 type="checkbox"
                 checked={showGlobalOnly}
                 onChange={(e) => { setShowGlobalOnly(e.target.checked); setPage(1); }}
-                className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary-600 dark:text-primary-400 focus:ring-primary-500"
               />
-              <span className="text-sm text-gray-700">Global only</span>
+              <span className="text-sm text-gray-700 dark:text-gray-300">Global only</span>
             </label>
           </div>
         </div>
@@ -283,7 +283,7 @@ export function LibraryPage() {
         {/* Popular Tags */}
         {popularTags?.data && popularTags.data.length > 0 && (
           <div className="flex flex-wrap gap-2">
-            <Tag className="h-4 w-4 text-gray-400 mt-1" />
+            <Tag className="h-4 w-4 text-gray-400 dark:text-gray-500 mt-1" />
             {popularTags.data.slice(0, 10).map((tag) => (
               <button
                 key={tag.name}
@@ -291,8 +291,8 @@ export function LibraryPage() {
                 className={clsx(
                   'px-3 py-1 rounded-full text-sm transition-colors',
                   selectedTags.includes(tag.name)
-                    ? 'bg-primary-100 text-primary-700'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    ? 'bg-primary-100 dark:bg-primary-900/60 text-primary-700 dark:text-primary-300'
+                    : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-200'
                 )}
               >
                 {tag.name} <span className="ml-1 opacity-50">({tag.count})</span>
@@ -304,9 +304,9 @@ export function LibraryPage() {
 
       {/* Results */}
       <div className="card">
-        <div className="p-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm text-gray-500">
+            <span className="text-sm text-gray-500 dark:text-gray-400">
               {total} image{total !== 1 ? 's' : ''} found
             </span>
             {selectedImages.length > 0 && (
@@ -316,7 +316,7 @@ export function LibraryPage() {
                   type="button"
                   onClick={() => setSelectedImages([])}
                   title="Clear selection"
-                  className="hover:text-primary-900 ml-0.5 leading-none"
+                  className="hover:text-primary-900 dark:hover:text-primary-300 ml-0.5 leading-none"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -379,8 +379,8 @@ export function LibraryPage() {
         ) : images.length === 0 ? (
           <div className="p-12 text-center">
             <Image className="h-16 w-16 text-gray-300 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900">No images found</h3>
-            <p className="mt-1 text-gray-500">Try adjusting your search or filters</p>
+            <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">No images found</h3>
+            <p className="mt-1 text-gray-500 dark:text-gray-400">Try adjusting your search or filters</p>
           </div>
         ) : (
           <>
@@ -390,7 +390,7 @@ export function LibraryPage() {
                 <div
                   key={image.id}
                   className={clsx(
-                    'relative group cursor-pointer rounded-lg overflow-hidden bg-gray-100 transition-shadow',
+                    'relative group cursor-pointer rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-700 transition-shadow',
                     selectedImages.includes(image.id) ? 'ring-2 ring-primary-500' : 'hover:shadow-lg'
                   )}
                   onClick={() => toggleImageSelection(image.id)}
@@ -424,13 +424,13 @@ export function LibraryPage() {
                         type="checkbox"
                         checked={selectedImages.includes(image.id)}
                         onChange={() => toggleImageSelection(image.id)}
-                        className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                        className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary-600 dark:text-primary-400 focus:ring-primary-500"
                       />
                     </div>
                   </div>
 
                   {menuImageId === image.id && (
-                    <div className="absolute right-2 top-10 w-48 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-20">
+                    <div className="absolute right-2 top-10 w-48 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg py-1 z-20">
                       <button
                         type="button"
                         onClick={(e) => {
@@ -438,7 +438,7 @@ export function LibraryPage() {
                           setMenuImageId(null)
                           handleEditImageTags(image.id, image.tags)
                         }}
-                        className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                        className="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
                       >
                         Edit tags
                       </button>
@@ -449,7 +449,7 @@ export function LibraryPage() {
                           setMenuImageId(null)
                           handleDeleteImage(image.id)
                         }}
-                        className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50"
+                        className="w-full text-left px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/40"
                       >
                         Delete
                       </button>
@@ -457,7 +457,7 @@ export function LibraryPage() {
                   )}
 
                   <div className="p-2 space-y-1">
-                    <p className="text-xs font-medium text-gray-900 truncate" title={image.prompt}>
+                    <p className="text-xs font-medium text-gray-900 dark:text-gray-100 truncate" title={image.prompt}>
                       {image.prompt}
                     </p>
                     <div className="flex flex-wrap gap-1">
@@ -475,8 +475,8 @@ export function LibraryPage() {
 
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between">
-                <span className="text-sm text-gray-500">
+              <div className="px-4 py-3 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+                <span className="text-sm text-gray-500 dark:text-gray-400">
                   Page {page} of {totalPages}
                 </span>
                 <div className="flex gap-2">
@@ -504,13 +504,13 @@ export function LibraryPage() {
       {/* Upload Image Modal */}
       {uploadModalOpen && (
         <div className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-xl shadow-xl max-w-lg w-full overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-              <h2 className="text-lg font-semibold text-gray-900">Upload Image</h2>
+          <div className="bg-white dark:bg-gray-900 rounded-xl shadow-xl max-w-lg w-full overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Upload Image</h2>
               <button
                 type="button"
                 onClick={resetUploadModal}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -532,7 +532,7 @@ export function LibraryPage() {
               />
 
               {uploadPreviewUrl ? (
-                <div className="relative rounded-lg overflow-hidden border border-gray-200 bg-gray-50">
+                <div className="relative rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
                   <img
                     src={uploadPreviewUrl}
                     alt="Upload preview"
@@ -550,16 +550,16 @@ export function LibraryPage() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-full border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-primary-400 hover:bg-primary-50/30 transition-colors"
+                  className="w-full border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-8 text-center hover:border-primary-400 hover:bg-primary-50/30 dark:hover:bg-primary-900/30 transition-colors"
                 >
-                  <Upload className="h-10 w-10 text-gray-400 mx-auto mb-2" />
-                  <p className="text-sm font-medium text-gray-700">Click to select an image</p>
-                  <p className="text-xs text-gray-500 mt-1">PNG, JPG, WebP, GIF, or SVG up to 10MB</p>
+                  <Upload className="h-10 w-10 text-gray-400 dark:text-gray-500 mx-auto mb-2" />
+                  <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Click to select an image</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">PNG, JPG, WebP, GIF, or SVG up to 10MB</p>
                 </button>
               )}
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Description / Prompt
                 </label>
                 <input
@@ -573,7 +573,7 @@ export function LibraryPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Tags (comma-separated)
                   </label>
                   <input
@@ -585,7 +585,7 @@ export function LibraryPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Aspect Ratio
                   </label>
                   <select
@@ -606,12 +606,12 @@ export function LibraryPage() {
                   type="checkbox"
                   checked={uploadIsGlobal}
                   onChange={(e) => setUploadIsGlobal(e.target.checked)}
-                  className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                  className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary-600 dark:text-primary-400 focus:ring-primary-500"
                 />
-                <span className="text-sm text-gray-700">Make available globally</span>
+                <span className="text-sm text-gray-700 dark:text-gray-300">Make available globally</span>
               </label>
 
-              <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
+              <div className="flex justify-end gap-3 pt-2 border-t border-gray-100 dark:border-gray-800">
                 <button
                   type="button"
                   onClick={resetUploadModal}
@@ -636,23 +636,23 @@ export function LibraryPage() {
       {/* Edit Tags Modal */}
       {editTagsModalOpen && (
         <div className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-              <h2 className="text-lg font-semibold text-gray-900">Edit Tags</h2>
+          <div className="bg-white dark:bg-gray-900 rounded-xl shadow-xl max-w-md w-full overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Edit Tags</h2>
               <button
                 type="button"
                 onClick={() => setEditTagsModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
             <div className="p-6 space-y-4">
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-gray-600 dark:text-gray-400">
                 Tags will be applied to {selectedImages.length} image{selectedImages.length !== 1 ? 's' : ''}.
               </p>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Tags (comma-separated)
                 </label>
                 <input
@@ -664,10 +664,10 @@ export function LibraryPage() {
                   autoFocus
                 />
               </div>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-gray-500 dark:text-gray-400">
                 Leave empty to clear all tags.
               </p>
-              <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
+              <div className="flex justify-end gap-3 pt-2 border-t border-gray-100 dark:border-gray-800">
                 <button
                   type="button"
                   onClick={() => setEditTagsModalOpen(false)}

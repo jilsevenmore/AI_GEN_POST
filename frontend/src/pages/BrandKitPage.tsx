@@ -146,7 +146,7 @@ export function BrandKitPage() {
     return (
       <div className="w-full">
         <div className="flex items-center justify-center h-64">
-          <Loader2 className="h-12 w-12 animate-spin text-primary-600" />
+          <Loader2 className="h-12 w-12 animate-spin text-primary-600 dark:text-primary-400" />
         </div>
       </div>
     )
@@ -157,7 +157,7 @@ export function BrandKitPage() {
       <div className="w-full">
         <div className="card p-8 text-center">
           <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-          <h2 className="text-lg font-medium text-gray-900">Failed to load brand kit</h2>
+          <h2 className="text-lg font-medium text-gray-900 dark:text-gray-100">Failed to load brand kit</h2>
         </div>
       </div>
     )
@@ -171,13 +171,13 @@ export function BrandKitPage() {
     <div className="w-full space-y-6 pb-12">
       {/* Header */}
       <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">Brand Kit</h1>
-        <p className="text-sm text-gray-500">Configure your company identity, styling guidelines, and AI generation tone</p>
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">Brand Kit</h1>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Configure your company identity, styling guidelines, and AI generation tone</p>
       </div>
 
       {/* Tabs */}
       <div className="card">
-        <div className="border-b border-gray-200">
+        <div className="border-b border-gray-200 dark:border-gray-700">
           <nav className="flex gap-1 p-1.5" aria-label="Brand kit tabs">
             {[
               { id: 'details', label: 'Brand Details', icon: null },
@@ -190,8 +190,8 @@ export function BrandKitPage() {
                 className={clsx(
                   'flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors',
                   activeTab === tab.id
-                    ? 'bg-primary-50 text-primary-700 shadow-xs'
-                    : 'text-gray-600 hover:bg-gray-100'
+                    ? 'bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 shadow-xs'
+                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
                 )}
               >
                 {tab.icon && <tab.icon className="h-4 w-4" />}
@@ -215,7 +215,7 @@ export function BrandKitPage() {
                     className="input"
                     placeholder="Acme Inc."
                   />
-                  {errors.company_name && <p className="mt-1 text-sm text-red-600">{errors.company_name.message}</p>}
+                  {errors.company_name && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.company_name.message}</p>}
                 </div>
 
                 <div>
@@ -238,7 +238,7 @@ export function BrandKitPage() {
                     className="input"
                     placeholder="123 Main St, San Francisco, CA 94102"
                   />
-                  <p className="mt-1 text-xs text-gray-500">Rendered accurately onto generated images via deterministic code.</p>
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Rendered accurately onto generated images via deterministic code.</p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -256,7 +256,7 @@ export function BrandKitPage() {
                             shouldValidate: true,
                           })
                         }
-                        className="h-10 w-10 rounded-lg border border-gray-300 cursor-pointer flex-shrink-0"
+                        className="h-10 w-10 rounded-lg border border-gray-300 dark:border-gray-600 cursor-pointer flex-shrink-0"
                       />
                       <input
                         {...register('primary_color')}
@@ -267,7 +267,7 @@ export function BrandKitPage() {
                       />
                     </div>
                     {errors.primary_color && (
-                      <p className="mt-1 text-xs text-red-600">{errors.primary_color.message}</p>
+                      <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.primary_color.message}</p>
                     )}
                   </div>
 
@@ -285,7 +285,7 @@ export function BrandKitPage() {
                             shouldValidate: true,
                           })
                         }
-                        className="h-10 w-10 rounded-lg border border-gray-300 cursor-pointer flex-shrink-0"
+                        className="h-10 w-10 rounded-lg border border-gray-300 dark:border-gray-600 cursor-pointer flex-shrink-0"
                       />
                       <input
                         {...register('secondary_color')}
@@ -296,7 +296,7 @@ export function BrandKitPage() {
                       />
                     </div>
                     {errors.secondary_color && (
-                      <p className="mt-1 text-xs text-red-600">{errors.secondary_color.message}</p>
+                      <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.secondary_color.message}</p>
                     )}
                   </div>
                 </div>
@@ -314,7 +314,7 @@ export function BrandKitPage() {
                   </select>
                 </div>
 
-                <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-200">
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
                   <button
                     type="submit"
                     disabled={updateMutation.isPending || !isDirty}
@@ -337,8 +337,8 @@ export function BrandKitPage() {
 
               {/* Live Preview on right (5 cols on lg) */}
               <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-20">
-                <div className="p-5 rounded-2xl border border-gray-200 bg-gray-50/70 space-y-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500">Live Brand Preview</h3>
+                <div className="p-5 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 space-y-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Live Brand Preview</h3>
                   
                   {/* Brand Card Mockup */}
                   <div 
@@ -348,11 +348,11 @@ export function BrandKitPage() {
                     }}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-xs">
+                      <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 dark:bg-gray-900/20 backdrop-blur-xs">
                         {watchedTone}
                       </span>
                       {brand?.logo_url && !logoLoadError && (
-                        <div className="bg-white/95 rounded-md p-1 shadow-xs">
+                        <div className="bg-white/95 dark:bg-gray-900/95 rounded-md p-1 shadow-xs">
                           <img
                             src={brand.logo_url}
                             alt="Logo"
@@ -370,15 +370,15 @@ export function BrandKitPage() {
 
                   {/* Color Palettes Breakdown */}
                   <div className="space-y-2 pt-2">
-                    <p className="text-xs font-medium text-gray-600">Palette Values</p>
+                    <p className="text-xs font-medium text-gray-600 dark:text-gray-400">Palette Values</p>
                     <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="flex items-center gap-2 p-2 rounded-lg bg-white border border-gray-200">
+                      <div className="flex items-center gap-2 p-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
                         <div className="w-5 h-5 rounded-md flex-shrink-0 shadow-2xs" style={{ backgroundColor: primaryColor }} />
-                        <span className="font-mono text-gray-700">{primaryColor}</span>
+                        <span className="font-mono text-gray-700 dark:text-gray-300">{primaryColor}</span>
                       </div>
-                      <div className="flex items-center gap-2 p-2 rounded-lg bg-white border border-gray-200">
+                      <div className="flex items-center gap-2 p-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
                         <div className="w-5 h-5 rounded-md flex-shrink-0 shadow-2xs" style={{ backgroundColor: secondaryColor }} />
-                        <span className="font-mono text-gray-700">{secondaryColor}</span>
+                        <span className="font-mono text-gray-700 dark:text-gray-300">{secondaryColor}</span>
                       </div>
                     </div>
                   </div>
@@ -392,21 +392,21 @@ export function BrandKitPage() {
               <div className="text-center">
                 {logoPreview || brand?.logo_url ? (
                   logoLoadError && !logoPreview ? (
-                    <div className="w-72 py-6 px-4 mx-auto rounded-xl border border-amber-200 bg-amber-50/70 flex flex-col items-center justify-center gap-2 text-amber-800">
+                    <div className="w-72 py-6 px-4 mx-auto rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-900/70 flex flex-col items-center justify-center gap-2 text-amber-800 dark:text-amber-200">
                       <AlertCircle className="h-7 w-7 text-amber-500" />
                       <p className="text-xs font-medium">Saved logo could not be loaded</p>
                       <button
                         type="button"
                         onClick={handleDeleteLogo}
                         disabled={deleteLogoMutation.isPending}
-                        className="text-xs text-red-600 hover:text-red-700 font-medium inline-flex items-center gap-1 mt-1"
+                        className="text-xs text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 font-medium inline-flex items-center gap-1 mt-1"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         Remove broken logo
                       </button>
                     </div>
                   ) : (
-                    <div className="relative inline-flex items-center justify-center p-3 rounded-xl border border-gray-200 bg-gray-50/70 min-w-[140px] min-h-[96px]">
+                    <div className="relative inline-flex items-center justify-center p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 min-w-[140px] min-h-[96px]">
                       <img
                         src={logoPreview || brand?.logo_url!}
                         alt="Company logo"
@@ -428,7 +428,7 @@ export function BrandKitPage() {
                     </div>
                   )
                 ) : (
-                  <div className="w-64 h-32 mx-auto rounded-lg border-2 border-dashed border-gray-300 flex flex-col items-center justify-center text-gray-500">
+                  <div className="w-64 h-32 mx-auto rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 flex flex-col items-center justify-center text-gray-500 dark:text-gray-400">
                     <Image className="h-12 w-12 mb-2" />
                     <p>No logo uploaded</p>
                   </div>
@@ -436,15 +436,15 @@ export function BrandKitPage() {
               </div>
 
               {logoFile && (
-                <div className="card p-4 bg-yellow-50 border-yellow-200">
+                <div className="card p-4 bg-yellow-50 dark:bg-yellow-900/40 border-yellow-200 dark:border-yellow-800">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center overflow-hidden">
+                      <div className="w-10 h-10 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 flex items-center justify-center overflow-hidden">
                         <img src={logoPreview!} alt="Preview" className="w-full h-full object-cover" />
                       </div>
                       <div>
-                        <p className="font-medium text-yellow-800">{logoFile.name}</p>
-                        <p className="text-sm text-yellow-700">{(logoFile.size / 1024).toFixed(1)} KB</p>
+                        <p className="font-medium text-yellow-800 dark:text-yellow-200">{logoFile.name}</p>
+                        <p className="text-sm text-yellow-700 dark:text-yellow-300">{(logoFile.size / 1024).toFixed(1)} KB</p>
                       </div>
                     </div>
                     <div className="flex gap-2">
@@ -485,7 +485,7 @@ export function BrandKitPage() {
                       className="hidden"
                     />
                   </label>
-                  <p className="mt-2 text-sm text-gray-500">PNG, JPG up to 5MB. Recommended: 512x512px with transparent background.</p>
+                  <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">PNG, JPG up to 5MB. Recommended: 512x512px with transparent background.</p>
                 </div>
               )}
 
@@ -508,14 +508,14 @@ export function BrandKitPage() {
 
           {activeTab === 'advanced' && (
             <div className="space-y-6">
-              <div className="card p-4 bg-gray-50 border-gray-200">
+              <div className="card p-4 bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700">
                 <div className="flex items-start gap-3">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-primary-100 flex items-center justify-center">
-                    <CheckCircle className="h-5 w-5 text-primary-600" />
+                  <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-primary-100 dark:bg-primary-900/60 flex items-center justify-center">
+                    <CheckCircle className="h-5 w-5 text-primary-600 dark:text-primary-400" />
                   </div>
                   <div className="flex-1">
-                    <h3 className="font-medium text-gray-900">OpenAI Only Mode</h3>
-                    <p className="text-sm text-gray-600 mt-1">
+                    <h3 className="font-medium text-gray-900 dark:text-gray-100">OpenAI Only Mode</h3>
+                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                       When enabled, all AI generation uses OpenAI models instead of free OpenRouter models.
                       This ensures your prompts and brand data are not logged by free model providers.
                     </p>
@@ -528,18 +528,18 @@ export function BrandKitPage() {
                   <input
                     {...register('use_openai_only')}
                     type="checkbox"
-                    className="h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                    className="h-5 w-5 rounded border-gray-300 dark:border-gray-600 text-primary-600 dark:text-primary-400 focus:ring-primary-500"
                   />
                   <div>
-                    <p className="font-medium text-gray-900">Use OpenAI models only (no free models)</p>
-                    <p className="text-sm text-gray-500">Recommended for sensitive brands and regulated industries</p>
+                    <p className="font-medium text-gray-900 dark:text-gray-100">Use OpenAI models only (no free models)</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">Recommended for sensitive brands and regulated industries</p>
                   </div>
                 </label>
               </div>
 
               <div className="card p-4 border-l-4 border-primary-500">
-                <h4 className="font-medium text-gray-900 mb-2">How Brand Kit is Used</h4>
-                <ul className="space-y-1 text-sm text-gray-600">
+                <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-2">How Brand Kit is Used</h4>
+                <ul className="space-y-1 text-sm text-gray-600 dark:text-gray-400">
                   <li>• Company name, tagline, and tone are injected into every AI prompt</li>
                   <li>• Logo and address are composited onto images via code (not AI) for accuracy</li>
                   <li>• Primary/secondary colors guide image generation style</li>

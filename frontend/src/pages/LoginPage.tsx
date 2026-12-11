@@ -82,7 +82,7 @@ export function LoginPage() {
                 10× faster
               </span>
             </h2>
-            <p className="mt-4 text-gray-400 text-lg leading-relaxed">
+            <p className="mt-4 text-gray-400 dark:text-gray-500 text-lg leading-relaxed">
               AI-powered posts, images, and blogs — ready to publish in minutes.
             </p>
           </div>
@@ -90,7 +90,7 @@ export function LoginPage() {
           <ul className="space-y-4">
             {features.map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center flex-shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-white/10 dark:bg-gray-900/10 flex items-center justify-center flex-shrink-0">
                   <Icon className="h-4 w-4 text-primary-400" />
                 </div>
                 <span className="text-gray-300 text-sm">{text}</span>
@@ -100,28 +100,28 @@ export function LoginPage() {
         </div>
 
         {/* Footer */}
-        <p className="relative text-gray-600 text-xs">© 2026 EVENMORE INFOTECH</p>
+        <p className="relative text-gray-600 dark:text-gray-400 text-xs">© 2026 EVENMORE INFOTECH</p>
       </div>
 
       {/* ── Right form panel ── */}
-      <div className="flex-1 flex items-center justify-center bg-gray-50 px-6 py-12">
+      <div className="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-800 px-6 py-12">
         <div className="w-full max-w-md">
           {/* Mobile logo */}
           <div className="lg:hidden flex items-center gap-2 justify-center mb-8">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-500 to-purple-600 flex items-center justify-center">
               <span className="text-white text-sm font-bold">AG</span>
             </div>
-            <span className="text-gray-900 text-xl font-bold">AI Gen Post</span>
+            <span className="text-gray-900 dark:text-gray-100 text-xl font-bold">AI Gen Post</span>
           </div>
 
           <div className="mb-8">
-            <h1 className="text-2xl font-bold text-gray-900">Welcome back</h1>
-            <p className="mt-1.5 text-gray-500 text-sm">Sign in to your account to continue</p>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Welcome back</h1>
+            <p className="mt-1.5 text-gray-500 dark:text-gray-400 text-sm">Sign in to your account to continue</p>
           </div>
 
           <div className="card p-6 sm:p-8 shadow-sm">
             {error && (
-              <div className="mb-6 flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700">
+              <div className="mb-6 flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/40 border border-red-200 dark:border-red-800 rounded-xl text-red-700 dark:text-red-300">
                 <AlertCircle className="h-5 w-5 flex-shrink-0" />
                 <p className="text-sm">{error}</p>
               </div>
@@ -131,7 +131,7 @@ export function LoginPage() {
               <div>
                 <label htmlFor="email" className="label">Email address</label>
                 <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-gray-400" />
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-gray-400 dark:text-gray-500" />
                   <input
                     {...register('email')}
                     id="email"
@@ -143,13 +143,13 @@ export function LoginPage() {
                     aria-invalid={!!errors.email}
                   />
                 </div>
-                {errors.email && <p className="mt-1.5 text-xs text-red-600">{errors.email.message}</p>}
+                {errors.email && <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{errors.email.message}</p>}
               </div>
 
               <div>
                 <label htmlFor="password" className="label">Password</label>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-gray-400" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-gray-400 dark:text-gray-500" />
                   <input
                     {...register('password')}
                     id="password"
@@ -163,13 +163,13 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                {errors.password && <p className="mt-1.5 text-xs text-red-600">{errors.password.message}</p>}
+                {errors.password && <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{errors.password.message}</p>}
               </div>
 
               <button
@@ -189,20 +189,20 @@ export function LoginPage() {
               </button>
             </form>
 
-            <p className="mt-6 text-center text-sm text-gray-500">
+            <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
               Don't have an account?{' '}
-              <Link to="/register" className="text-primary-600 hover:text-primary-700 font-medium">
+              <Link to="/register" className="text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium">
                 Create one free
               </Link>
             </p>
-            <p className="mt-2 text-center text-sm text-gray-500">
-              <Link to="/forgot-password" className="text-primary-600 hover:text-primary-700 font-medium">
+            <p className="mt-2 text-center text-sm text-gray-500 dark:text-gray-400">
+              <Link to="/forgot-password" className="text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium">
                 Forgot password?
               </Link>
             </p>
           </div>
 
-          <p className="mt-5 text-center text-xs text-gray-400">
+          <p className="mt-5 text-center text-xs text-gray-400 dark:text-gray-500">
             Demo: demo@example.com / password123
           </p>
         </div>
