@@ -1,8 +1,10 @@
 """Node 3a: Generate text content (runs in parallel with image generation)."""
 import logging
+import re
 from langchain_core.messages import SystemMessage, HumanMessage
 from app.services.ai.state import GenerationState
 from app.services.ai.router import get_model_router
+from app.services.source_extractor import strip_calendar_boilerplate
 
 logger = logging.getLogger(__name__)
 
@@ -12,7 +14,7 @@ MAX_SOURCE_CONTEXT_CHARS = 12000
 def _source_context_block(source_context: str | None) -> str:
     if not source_context:
         return ""
-    text = str(source_context).strip()
+    text = strip_calendar_boilerplate(str(source_context))
     if not text:
         return ""
     if len(text) > MAX_SOURCE_CONTEXT_CHARS:
@@ -106,8 +108,15 @@ async def generate_text_node(state: GenerationState) -> GenerationState:
     except Exception as e:
         logger.error(f"Text generation failed: {e}")
         state.error = f"Text generation failed: {str(e)}"
-        # Fallback
-        state.generated_text = f"Content about {job.topic} for {brand.company_name}."
+        # Fallback: clean the topic first so calendar boilerplate / metadata
+        # labels (Occasion:, Date:, Context: Observance, ...) never echo
+        # verbatim into the post
+        clean_topic = strip_calendar_boilerplate(job.topic or "")
+        clean_topic = re.sub(r"\b(occasion|festival|tithi|date|context|topic)\s*:\s*", " ", clean_topic, flags=re.IGNORECASE)
+        clean_topic = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", clean_topic)
+        clean_topic = re.sub(r"\bobservances?\b", " ", clean_topic, flags=re.IGNORECASE)
+        clean_topic = re.sub(r"\s+", " ", clean_topic).strip(" .:") or (job.title or "this topic")
+        state.generated_text = f"Content about {clean_topic} for {brand.company_name}."
         state.long_text = state.generated_text
     
     state.current_step = "generating_image"

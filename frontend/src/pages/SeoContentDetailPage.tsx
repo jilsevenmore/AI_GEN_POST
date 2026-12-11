@@ -223,8 +223,8 @@ export function SeoContentDetailPage() {
   if (isLoading) {
     return (
       <div className="w-full flex items-center justify-center h-64">
-        <RefreshCw className="h-8 w-8 animate-spin text-primary-600" />
-        <p className="ml-2 text-gray-500">Loading content details...</p>
+        <RefreshCw className="h-8 w-8 animate-spin text-primary-600 dark:text-primary-400" />
+        <p className="ml-2 text-gray-500 dark:text-gray-400">Loading content details...</p>
       </div>
     )
   }
@@ -248,7 +248,7 @@ export function SeoContentDetailPage() {
     return (
       <div className="w-full card p-12 text-center">
         <p className="text-red-500 mb-2">Failed to load content details (Status: {status || 'unknown'})</p>
-        <p className="text-xs text-gray-500 mb-4">{msg}</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">{msg}</p>
         <button
           onClick={() => navigate('/seo')}
           className="btn-secondary"
@@ -281,12 +281,12 @@ export function SeoContentDetailPage() {
       <div className="flex items-center justify-between">
         <button
           onClick={() => navigate('/seo')}
-          className="btn-ghost px-2 py-1.5 inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900"
+          className="btn-ghost px-2 py-1.5 inline-flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to SEO List
         </button>
-        <span className="text-xs font-medium text-gray-500">
+        <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
           {keywords?.length || 0} {(keywords?.length || 0) === 1 ? 'keyword' : 'keywords'}
         </span>
       </div>
@@ -294,19 +294,19 @@ export function SeoContentDetailPage() {
       {/* Main Minimal Card */}
       <div className="card p-6 space-y-6">
         {/* Post Header */}
-        <div className="border-b border-gray-100 pb-5">
-          <h1 className="text-xl font-bold text-gray-900 mb-2">{content.title}</h1>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+        <div className="border-b border-gray-100 dark:border-gray-800 pb-5">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">{content.title}</h1>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
             <span className="inline-flex items-center gap-1">
-              <Tag className="h-3.5 w-3.5 text-gray-400" />
+              <Tag className="h-3.5 w-3.5 text-gray-400 dark:text-gray-500" />
               {formatLabel(content.type)}
             </span>
             <span className="inline-flex items-center gap-1">
-              <Share2 className="h-3.5 w-3.5 text-gray-400" />
+              <Share2 className="h-3.5 w-3.5 text-gray-400 dark:text-gray-500" />
               {content.platforms.map((p) => formatLabel(p)).join(', ')}
             </span>
             <span className="inline-flex items-center gap-1">
-              <BarChart3 className="h-3.5 w-3.5 text-gray-400" />
+              <BarChart3 className="h-3.5 w-3.5 text-gray-400 dark:text-gray-500" />
               {new Date(content.created_at).toLocaleDateString()}
             </span>
           </div>
@@ -314,7 +314,7 @@ export function SeoContentDetailPage() {
 
         {/* Hashtags (Compact & Deduplicated) */}
         <div>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2.5">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-2.5">
             Hashtags from Post
           </h2>
           {uniqueHashtags.length > 0 ? (
@@ -325,24 +325,24 @@ export function SeoContentDetailPage() {
                   type="button"
                   onClick={() => handleCopyKeyword(`#${tag}`)}
                   title="Click to copy hashtag"
-                  className="text-xs bg-gray-50 hover:bg-primary-50 text-gray-600 hover:text-primary-700 px-2.5 py-1 rounded-full border border-gray-200 hover:border-primary-200 transition-colors"
+                  className="text-xs bg-gray-50 dark:bg-gray-800 hover:bg-primary-50 dark:hover:bg-primary-900/40 text-gray-600 dark:text-gray-400 hover:text-primary-700 dark:hover:text-primary-300 px-2.5 py-1 rounded-full border border-gray-200 dark:border-gray-700 hover:border-primary-200 dark:hover:border-primary-800 transition-colors"
                 >
                   #{tag}
                 </button>
               ))}
             </div>
           ) : (
-            <span className="text-sm text-gray-400 italic">No hashtags</span>
+            <span className="text-sm text-gray-400 dark:text-gray-500 italic">No hashtags</span>
           )}
         </div>
 
         {/* SEO Keywords Section */}
-        <div className="pt-2 border-t border-gray-100">
+        <div className="pt-2 border-t border-gray-100 dark:border-gray-800">
           {/* Section Header + Primary Actions */}
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
-              <h2 className="text-base font-semibold text-gray-900">SEO Keywords</h2>
-              <p className="text-xs text-gray-500">
+              <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">SEO Keywords</h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
                 Click any keyword to copy, or select multiple to remove.
               </p>
             </div>
@@ -417,14 +417,14 @@ export function SeoContentDetailPage() {
 
           {/* Keywords Minimal Chip List */}
           {kwLoading ? (
-            <div className="py-8 flex items-center justify-center text-sm text-gray-400">
+            <div className="py-8 flex items-center justify-center text-sm text-gray-400 dark:text-gray-500">
               <RefreshCw className="h-4 w-4 animate-spin mr-2" />
               Loading keywords...
             </div>
           ) : !keywords || keywords.length === 0 ? (
-            <div className="py-10 px-4 text-center rounded-xl border border-dashed border-gray-200 bg-gray-50/50 text-gray-400">
+            <div className="py-10 px-4 text-center rounded-xl border border-dashed border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/50 text-gray-400 dark:text-gray-500">
               <Sparkles className="h-6 w-6 mx-auto mb-2 opacity-50" />
-              <p className="text-sm text-gray-500">No keywords yet.</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">No keywords yet.</p>
               <p className="text-xs mt-1">
                 Add one above or click <strong>Generate AI Keywords</strong>.
               </p>
@@ -432,13 +432,13 @@ export function SeoContentDetailPage() {
           ) : (
             <div className="space-y-3">
               {/* Bulk Selection Bar */}
-              <div className="flex items-center justify-between text-xs text-gray-500 px-1">
+              <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 px-1">
                 <label className="inline-flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={keywords.length > 0 && selectedKeywordIds.size === keywords.length}
                     onChange={toggleSelectAll}
-                    className="w-3.5 h-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                    className="w-3.5 h-3.5 rounded border-gray-300 dark:border-gray-600 text-primary-600 dark:text-primary-400 focus:ring-primary-500"
                   />
                   <span>
                     Select all ({selectedKeywordIds.size}/{keywords.length})
@@ -448,7 +448,7 @@ export function SeoContentDetailPage() {
                   <button
                     type="button"
                     onClick={handleDeleteSelected}
-                    className="inline-flex items-center gap-1 font-medium text-red-600 hover:text-red-700"
+                    className="inline-flex items-center gap-1 font-medium text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Delete selected ({selectedKeywordIds.size})
@@ -474,8 +474,8 @@ export function SeoContentDetailPage() {
                       className={clsx(
                         'group inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-sm transition-all cursor-pointer select-none',
                         isSelected
-                          ? 'border border-primary-600 bg-primary-50 text-primary-900 ring-1 ring-primary-500/40'
-                          : 'border-gray-200 bg-white text-gray-800 hover:border-gray-300 hover:shadow-sm'
+                          ? 'border border-primary-600 bg-primary-50 dark:bg-primary-900/40 text-primary-900 dark:text-primary-100 ring-1 ring-primary-500/40'
+                          : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600 hover:shadow-sm'
                       )}
                     >
 
@@ -489,12 +489,12 @@ export function SeoContentDetailPage() {
                         type="button"
                         onClick={(e) => { e.stopPropagation(); handleCopyKeyword(kw.keyword); }}
                         title={`Click to copy • ${metaParts.join(' · ')}`}
-                        className="font-medium text-left hover:text-primary-600 transition-colors cursor-pointer"
+                        className="font-medium text-left hover:text-primary-600 dark:hover:text-primary-400 transition-colors cursor-pointer"
                       >
                         {kw.keyword}
                       </button>
 
-                      <span className="text-[11px] text-gray-400 hidden sm:inline">
+                      <span className="text-[11px] text-gray-400 dark:text-gray-500 hidden sm:inline">
                         {[
                           formatLabel(kw.platform),
                           kw.search_volume ? `SV ${kw.search_volume}` : '',
@@ -507,7 +507,7 @@ export function SeoContentDetailPage() {
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); handleCopyKeyword(kw.keyword); }}
-                        className="p-0.5 rounded-full text-gray-300 hover:text-primary-600 hover:bg-gray-100 opacity-0 group-hover:opacity-100 transition-all"
+                        className="p-0.5 rounded-full text-gray-300 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-gray-100 dark:hover:bg-gray-700 opacity-0 group-hover:opacity-100 transition-all"
                         title="Copy keyword"
                         aria-label={`Copy ${kw.keyword}`}
                       >
@@ -517,7 +517,7 @@ export function SeoContentDetailPage() {
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); handleDeleteKeyword(kw.id); }}
-                        className="p-0.5 rounded-full text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                        className="p-0.5 rounded-full text-gray-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/40 transition-colors"
                         title="Delete keyword"
                         aria-label={`Delete ${kw.keyword}`}
                       >
@@ -535,25 +535,25 @@ export function SeoContentDetailPage() {
       {/* Keyword Generation Modal (Popup - small, won't have sizing issues) */}
       {genModalOpen && (
         <div className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-              <h2 className="text-lg font-semibold text-gray-900">Generate SEO Keywords</h2>
+          <div className="bg-white dark:bg-gray-900 rounded-xl shadow-xl max-w-md w-full overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Generate SEO Keywords</h2>
               <button
                 type="button"
                 onClick={() => setGenModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="p-6 space-y-4">
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-gray-600 dark:text-gray-400">
                 Generate AI-powered SEO keywords from your content. The AI will analyze your post/blog text,
                 source document, and target audience to suggest keywords for your Meta Ads campaigns.
               </p>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Additional Context / Prompt (optional)
                 </label>
                 <textarea
@@ -566,7 +566,7 @@ export function SeoContentDetailPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Source Document Context (optional)
                 </label>
                 <textarea
@@ -579,7 +579,7 @@ export function SeoContentDetailPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Number of Keywords
                 </label>
                 <input
@@ -593,10 +593,10 @@ export function SeoContentDetailPage() {
                   placeholder="0"
                   className="input w-24"
                 />
-                <p className="mt-1 text-xs text-gray-500">How many SEO keywords to generate (1–100).</p>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">How many SEO keywords to generate (1–100).</p>
               </div>
 
-              <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
+              <div className="flex justify-end gap-3 pt-2 border-t border-gray-100 dark:border-gray-800">
                 <button
                   type="button"
                   onClick={() => setGenModalOpen(false)}

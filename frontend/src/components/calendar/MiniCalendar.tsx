@@ -43,14 +43,14 @@ export function MiniCalendar({ selectedDate, onSelectDate, eventDates }: MiniCal
   return (
     <div className="select-none">
       <div className="flex items-center justify-between mb-2 px-1">
-        <span className="text-xs font-semibold text-gray-800">
+        <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">
           {format(displayMonth, 'MMMM yyyy')}
         </span>
         <div className="flex items-center gap-0.5">
           <button
             type="button"
             onClick={() => setDisplayMonth(subMonths(displayMonth, 1))}
-            className="p-1 rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition-colors"
+            className="p-1 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-gray-200 transition-colors"
             aria-label="Previous month"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
@@ -58,7 +58,7 @@ export function MiniCalendar({ selectedDate, onSelectDate, eventDates }: MiniCal
           <button
             type="button"
             onClick={() => setDisplayMonth(addMonths(displayMonth, 1))}
-            className="p-1 rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition-colors"
+            className="p-1 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-gray-200 transition-colors"
             aria-label="Next month"
           >
             <ChevronRight className="h-3.5 w-3.5" />
@@ -68,7 +68,7 @@ export function MiniCalendar({ selectedDate, onSelectDate, eventDates }: MiniCal
 
       <div className="grid grid-cols-7 text-center mb-1">
         {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, idx) => (
-          <span key={idx} className="text-[10px] font-medium text-gray-400 py-1">
+          <span key={idx} className="text-[10px] font-medium text-gray-400 dark:text-gray-500 py-1">
             {d}
           </span>
         ))}
@@ -90,9 +90,9 @@ export function MiniCalendar({ selectedDate, onSelectDate, eventDates }: MiniCal
               className={clsx(
                 'relative w-7 h-7 mx-auto rounded-full text-[11px] flex flex-col items-center justify-center transition-colors',
                 !inMonth && 'text-gray-300',
-                inMonth && !today && !selected && 'text-gray-700 hover:bg-gray-100',
+                inMonth && !today && !selected && 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
                 today && 'bg-blue-600 text-white font-semibold hover:bg-blue-700',
-                selected && !today && 'bg-blue-100 text-blue-700 font-semibold'
+                selected && !today && 'bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold'
               )}
             >
               <span>{day.getDate()}</span>

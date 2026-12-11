@@ -227,7 +227,10 @@ def compute_indian_events(
                             "is_all_day": True,
                             "tithi": tithi_name,
                             "festival_name": tithi_name,
-                            "event_type": "tithi",
+                            # Must stay within the CalendarEventType API contract
+                            # (festival/birthday/meeting/reminder); "tithi" here
+                            # made GET /calendar/events fail validation -> 500.
+                            "event_type": "festival",
                             "source": source,
                             "source_event_id": f"panchang:{source}:tithi:{current.isoformat()}",
                             "location": None,

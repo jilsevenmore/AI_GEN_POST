@@ -204,21 +204,21 @@ export function ReviewPage() {
       <div className="w-full">
         <SEO title="Generating Content" description="AI is generating your content..." path={jobId ? `/review/${jobId}` : '/review'} robots="noindex,nofollow" />
         <div className="card p-8 text-center">
-          <div className="mx-auto w-16 h-16 rounded-full bg-primary-100 flex items-center justify-center mb-6">
-            <Loader2 className="h-8 w-8 text-primary-600 animate-spin" />
+          <div className="mx-auto w-16 h-16 rounded-full bg-primary-100 dark:bg-primary-900/60 flex items-center justify-center mb-6">
+            <Loader2 className="h-8 w-8 text-primary-600 dark:text-primary-400 animate-spin" />
           </div>
-          <h2 className="text-xl font-semibold text-gray-900">Generating your content...</h2>
-          <p className="mt-2 text-gray-500">{generationStep}</p>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Generating your content...</h2>
+          <p className="mt-2 text-gray-500 dark:text-gray-400">{generationStep}</p>
           <div className="mt-6 w-full max-w-md mx-auto">
-            <div className="h-3 bg-gray-100 rounded-full overflow-hidden">
+            <div className="h-3 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-primary-500 to-primary-600 transition-all duration-500"
                 style={{ width: `${generationProgress}%` }}
               />
             </div>
-            <p className="mt-2 text-sm text-gray-500">{generationProgress}% complete</p>
+            <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{generationProgress}% complete</p>
           </div>
-          <p className="mt-4 text-xs text-gray-400">This usually takes 30-60 seconds. You can navigate away and return later.</p>
+          <p className="mt-4 text-xs text-gray-400 dark:text-gray-500">This usually takes 30-60 seconds. You can navigate away and return later.</p>
           <button
             onClick={() => navigate('/dashboard')}
             className="mt-6 btn-secondary"
@@ -238,8 +238,8 @@ export function ReviewPage() {
         <SEO title="Generation Failed" description="Content generation failed." path={jobId ? `/review/${jobId}` : '/review'} robots="noindex,nofollow" />
         <div className="card p-12 text-center">
           <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-          <h2 className="text-lg font-medium text-gray-900">Generation Failed</h2>
-          <p className="mt-2 text-gray-500 max-w-md mx-auto">
+          <h2 className="text-lg font-medium text-gray-900 dark:text-gray-100">Generation Failed</h2>
+          <p className="mt-2 text-gray-500 dark:text-gray-400 max-w-md mx-auto">
             {generationError || 'An error occurred during content generation. Please try again.'}
           </p>
           <div className="mt-6 flex justify-center gap-3">
@@ -270,8 +270,8 @@ export function ReviewPage() {
       <div className="w-full">
         <div className="card p-12 text-center">
           <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-          <h2 className="text-lg font-medium text-gray-900">Unable to load content</h2>
-          <p className="mt-1 text-gray-500">{error instanceof Error ? error.message : String(error || 'Please try again.')}</p>
+          <h2 className="text-lg font-medium text-gray-900 dark:text-gray-100">Unable to load content</h2>
+          <p className="mt-1 text-gray-500 dark:text-gray-400">{error instanceof Error ? error.message : String(error || 'Please try again.')}</p>
           <button
             onClick={() => navigate('/dashboard')}
             className="mt-4 btn-primary"
@@ -290,8 +290,8 @@ export function ReviewPage() {
       <div className="w-full">
         <div className="card p-12 text-center">
           <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-          <h2 className="text-lg font-medium text-gray-900">Content not found</h2>
-          <p className="mt-1 text-gray-500">This content may have been deleted or the link is invalid.</p>
+          <h2 className="text-lg font-medium text-gray-900 dark:text-gray-100">Content not found</h2>
+          <p className="mt-1 text-gray-500 dark:text-gray-400">This content may have been deleted or the link is invalid.</p>
           <button
             onClick={() => navigate('/dashboard')}
             className="mt-4 btn-primary"
@@ -309,7 +309,7 @@ export function ReviewPage() {
     return (
       <div className="w-full">
         <div className="flex items-center justify-center h-96">
-          <Loader2 className="h-12 w-12 animate-spin text-primary-600" />
+          <Loader2 className="h-12 w-12 animate-spin text-primary-600 dark:text-primary-400" />
         </div>
       </div>
     )
@@ -321,8 +321,8 @@ export function ReviewPage() {
       <div className="w-full">
         <div className="card p-12 text-center">
           <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-          <h2 className="text-lg font-medium text-gray-900">Content not found</h2>
-          <p className="mt-1 text-gray-500">This content may have been deleted or the link is invalid.</p>
+          <h2 className="text-lg font-medium text-gray-900 dark:text-gray-100">Content not found</h2>
+          <p className="mt-1 text-gray-500 dark:text-gray-400">This content may have been deleted or the link is invalid.</p>
           <button
             onClick={() => navigate('/dashboard')}
             className="mt-4 btn-primary"
@@ -341,8 +341,8 @@ export function ReviewPage() {
       <div className="w-full">
         <div className="card p-12 text-center">
           <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-          <h2 className="text-lg font-medium text-gray-900">Content generation incomplete</h2>
-          <p className="mt-1 text-gray-500">
+          <h2 className="text-lg font-medium text-gray-900 dark:text-gray-100">Content generation incomplete</h2>
+          <p className="mt-1 text-gray-500 dark:text-gray-400">
             No platform-specific content was generated. This can happen if no platforms were selected when creating the job. Please create a new job with at least one platform selected.
           </p>
           <button
@@ -511,7 +511,7 @@ export function ReviewPage() {
       content.image_variants.find((v) => v.id === platformImgId) || primaryImage
 
     return (
-      <div className="p-4 sm:p-6 space-y-5 bg-gray-50/60">
+      <div className="p-4 sm:p-6 space-y-5 bg-gray-50/60 dark:bg-gray-800/60">
         {/* Platform Selector Tabs */}
         <nav className="flex flex-wrap gap-2" aria-label="Platform preview tabs">
           {content.platform_contents.map((item) => {
@@ -525,8 +525,8 @@ export function ReviewPage() {
                 className={clsx(
                   'flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium border transition-all',
                   isActive
-                    ? 'bg-white border-primary-500 text-primary-700 shadow-sm ring-2 ring-primary-500/15'
-                    : 'bg-white/70 border-gray-200 text-gray-600 hover:bg-white hover:text-gray-900'
+                    ? 'bg-white dark:bg-gray-900 border-primary-500 text-primary-700 dark:text-primary-300 shadow-sm ring-2 ring-primary-500/15'
+                    : 'bg-white/70 dark:bg-gray-900/70 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-gray-100'
                 )}
               >
                 <span className={clsx('w-5 h-5 rounded flex items-center justify-center', PLATFORM_COLORS[item.platform])}>
@@ -568,8 +568,8 @@ export function ReviewPage() {
           <ArrowLeft className="h-5 w-5" />
         </button>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Review & Approve</h1>
-          <p className="text-gray-500">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Review & Approve</h1>
+          <p className="text-gray-500 dark:text-gray-400">
             Review the generated content{content.image_variants.length > 0 ? ' and image' : ''} before publishing
           </p>
         </div>
@@ -604,15 +604,15 @@ export function ReviewPage() {
 
       {/* Regenerate Panel */}
       {showRegenerate && (
-        <div className="card p-4 bg-yellow-50 border-yellow-200 animate-slide-down">
+        <div className="card p-4 bg-yellow-50 dark:bg-yellow-900/40 border-yellow-200 dark:border-yellow-800 animate-slide-down">
           <div className="flex items-start justify-between gap-4">
             <div className="flex-1">
-              <h3 className="font-medium text-yellow-800">Regenerate with Feedback</h3>
-              <p className="text-sm text-yellow-700 mt-1">Tell the AI what to change</p>
+              <h3 className="font-medium text-yellow-800 dark:text-yellow-200">Regenerate with Feedback</h3>
+              <p className="text-sm text-yellow-700 dark:text-yellow-300 mt-1">Tell the AI what to change</p>
             </div>
             <button
               onClick={() => setShowRegenerate(false)}
-              className="text-yellow-500 hover:text-yellow-700"
+              className="text-yellow-500 hover:text-yellow-700 dark:hover:text-yellow-300"
             >
               ✕
             </button>
@@ -626,7 +626,7 @@ export function ReviewPage() {
           />
           {(content?.image_variants?.length ?? 0) > 0 && (
             <div className="mt-3">
-              <label className="text-xs font-medium text-gray-600 block mb-1.5 uppercase tracking-wider">
+              <label className="text-xs font-medium text-gray-600 dark:text-gray-400 block mb-1.5 uppercase tracking-wider">
                 Image Size
               </label>
               <div className="flex gap-2 flex-wrap">
@@ -643,8 +643,8 @@ export function ReviewPage() {
                         regenerateAspectRatio === ratio
                           ? 'bg-primary-600 border-primary-600 text-white'
                           : !isAllowed
-                            ? 'border-gray-300 text-gray-400 bg-gray-50 cursor-not-allowed opacity-60'
-                            : 'border-gray-300 text-gray-700 bg-white hover:border-primary-300',
+                            ? 'border-gray-300 dark:border-gray-600 text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-800 cursor-not-allowed opacity-60'
+                            : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-900 hover:border-primary-300',
                         !isAllowed && 'cursor-not-allowed'
                       )}
                       title={
@@ -662,7 +662,7 @@ export function ReviewPage() {
               </div>
               {regenerateAspectRatio &&
                 !allowedRatios.includes(regenerateAspectRatio) && (
-                <p className="text-xs text-orange-600 mt-1">
+                <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">
                   Selected size is not supported by all target platforms.
                 </p>
               )}
@@ -709,8 +709,8 @@ export function ReviewPage() {
               {/* Image Panel */}
               <div className="lg:col-span-1 space-y-4">
           <div className="card">
-            <div className="p-4 border-b border-gray-200 flex items-center justify-between">
-              <h3 className="font-semibold text-gray-900">
+            <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+              <h3 className="font-semibold text-gray-900 dark:text-gray-100">
                 {isMultiPlatformImages ? 'Platform Images' : 'Generated Images'}
               </h3>
               <span className="badge badge-primary">
@@ -737,16 +737,16 @@ export function ReviewPage() {
                       }
                     }}
                     className={clsx(
-                      'relative w-full h-56 bg-gray-100 rounded-lg overflow-hidden border-2 transition-all cursor-pointer hover:border-primary-300',
+                      'relative w-full h-56 bg-gray-100 dark:bg-gray-700 rounded-lg overflow-hidden border-2 transition-all cursor-pointer hover:border-primary-300',
                       isMultiPlatformImages
                         ? isKept
                           ? 'border-emerald-500 ring-2 ring-emerald-500/20'
                           : isFocused
                           ? 'border-primary-500 ring-2 ring-primary-500/20'
-                          : 'border-transparent hover:border-gray-300'
+                          : 'border-transparent hover:border-gray-300 dark:hover:border-gray-600'
                         : isFocused
                         ? 'border-primary-500 ring-2 ring-primary-500/20'
-                        : 'border-transparent hover:border-gray-300'
+                        : 'border-transparent hover:border-gray-300 dark:hover:border-gray-600'
                     )}
                   >
                     <img
@@ -756,13 +756,13 @@ export function ReviewPage() {
                     />
                     {!isMultiPlatformImages && isFocused && (
                       <div className="absolute inset-0 bg-primary-600/10 flex items-center justify-center">
-                        <CheckCircle className="h-8 w-8 text-primary-600" />
+                        <CheckCircle className="h-8 w-8 text-primary-600 dark:text-primary-400" />
                       </div>
                     )}
                     <div className="absolute bottom-0 left-0 right-0 p-2 bg-black/65 text-white text-xs flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-medium">{variant.aspect_ratio}</span>
-                        <span className="text-xs font-medium text-primary-600">{variant.width}×{variant.height}</span>
+                        <span className="text-xs font-medium text-primary-600 dark:text-primary-400">{variant.width}×{variant.height}</span>
                         {variant.platforms && variant.platforms.length > 0 && (
                           <span className="text-gray-200 capitalize">
                             • {variant.platforms.join(', ')}
@@ -789,12 +789,12 @@ export function ReviewPage() {
           {isMultiPlatformImages ? (
             <div className="card p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="font-medium text-gray-900">Images to Publish</h4>
-                <span className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                <h4 className="font-medium text-gray-900 dark:text-gray-100">Images to Publish</h4>
+                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full">
                   All {content.platform_contents.length} platforms covered
                 </span>
               </div>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-gray-500 dark:text-gray-400">
                 All platform aspect-ratio images are kept. Each platform receives its matching image on publish.
               </p>
               <div className="space-y-2.5">
@@ -807,17 +807,17 @@ export function ReviewPage() {
                   return (
                     <div
                       key={pc.platform}
-                      className="flex items-center gap-3 p-2.5 rounded-lg border border-gray-200 bg-gray-50"
+                      className="flex items-center gap-3 p-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800"
                     >
-                      <div className="w-16 h-16 rounded-md overflow-hidden bg-white border border-gray-200 flex-shrink-0">
+                      <div className="w-16 h-16 rounded-md overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 flex-shrink-0">
                         <img
                           src={assignedVariant.url}
                           alt={`${pc.platform} image`}
                           className="w-full h-full object-contain"
                         />
                       </div>
-                      <div className="min-w-0 flex-1 text-xs text-gray-600 space-y-0.5">
-                        <p className="font-semibold text-gray-900 capitalize">{pc.platform}</p>
+                      <div className="min-w-0 flex-1 text-xs text-gray-600 dark:text-gray-400 space-y-0.5">
+                        <p className="font-semibold text-gray-900 dark:text-gray-100 capitalize">{pc.platform}</p>
                         <p>Aspect: <strong>{assignedVariant.aspect_ratio}</strong></p>
                         <p>Size: {assignedVariant.width}×{assignedVariant.height}</p>
                       </div>
@@ -828,15 +828,15 @@ export function ReviewPage() {
             </div>
           ) : (
             <div className="card p-4">
-              <h4 className="font-medium text-gray-900 mb-3">Selected Image</h4>
-              <div className="h-64 rounded-lg overflow-hidden bg-gray-100">
+              <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-3">Selected Image</h4>
+              <div className="h-64 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-700">
                 <img
                   src={primaryImage!.url}
                   alt="Selected image"
                   className="w-full h-full object-contain"
                 />
               </div>
-              <div className="mt-3 space-y-2 text-sm text-gray-600">
+              <div className="mt-3 space-y-2 text-sm text-gray-600 dark:text-gray-400">
                 <p><strong>Aspect:</strong> {primaryImage!.aspect_ratio}</p>
                 <p><strong>Size:</strong> {primaryImage!.width}×{primaryImage!.height}</p>
                 {primaryImage!.platforms && primaryImage!.platforms.length > 0 && (
@@ -854,8 +854,8 @@ export function ReviewPage() {
         <div className={clsx('space-y-6', content.image_variants.length > 0 ? 'lg:col-span-2' : 'lg:col-span-3')}>
           {/* Mode Switcher & Platform Tabs */}
           <div className="card">
-            <div className="border-b border-gray-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex flex-wrap rounded-lg bg-gray-100 p-1" role="tablist" aria-label="Content view mode">
+            <div className="border-b border-gray-200 dark:border-gray-700 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex flex-wrap rounded-lg bg-gray-100 dark:bg-gray-700 p-1" role="tablist" aria-label="Content view mode">
                 <button
                   type="button"
                   role="tab"
@@ -864,8 +864,8 @@ export function ReviewPage() {
                   className={clsx(
                     'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors',
                     viewMode === 'edit'
-                      ? 'bg-white text-gray-900 shadow-sm'
-                      : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-sm'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
                   )}
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -884,8 +884,8 @@ export function ReviewPage() {
                   className={clsx(
                     'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors',
                     viewMode === 'split'
-                      ? 'bg-white text-gray-900 shadow-sm'
-                      : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-sm'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
                   )}
                 >
                   <Layout className="h-3.5 w-3.5" />
@@ -904,8 +904,8 @@ export function ReviewPage() {
                   className={clsx(
                     'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors',
                     viewMode === 'preview'
-                      ? 'bg-white text-gray-900 shadow-sm'
-                      : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-sm'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
                   )}
                 >
                   <Eye className="h-3.5 w-3.5" />
@@ -914,15 +914,15 @@ export function ReviewPage() {
               </div>
 
               {(viewMode === 'preview' || viewMode === 'split') && (
-                <div className="inline-flex rounded-lg bg-gray-100 p-1" aria-label="Preview device width">
+                <div className="inline-flex rounded-lg bg-gray-100 dark:bg-gray-700 p-1" aria-label="Preview device width">
                   <button
                     type="button"
                     onClick={() => setPreviewDevice('mobile')}
                     className={clsx(
                       'flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
                       previewDevice === 'mobile'
-                        ? 'bg-white text-gray-900 shadow-sm'
-                        : 'text-gray-600 hover:text-gray-900'
+                        ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-sm'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
                     )}
                     title="Mobile feed width"
                   >
@@ -935,8 +935,8 @@ export function ReviewPage() {
                     className={clsx(
                       'flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
                       previewDevice === 'desktop'
-                        ? 'bg-white text-gray-900 shadow-sm'
-                        : 'text-gray-600 hover:text-gray-900'
+                        ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-sm'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
                     )}
                     title="Desktop feed width"
                   >
@@ -961,7 +961,7 @@ export function ReviewPage() {
                       <div className={clsx('w-8 h-8 rounded-lg flex items-center justify-center', PLATFORM_COLORS[pc.platform])}>
                         <PlatformIcon platform={pc.platform} className="h-4 w-4 text-white" />
                       </div>
-                      <h4 className="font-medium text-gray-900 capitalize">{pc.platform}</h4>
+                      <h4 className="font-medium text-gray-900 dark:text-gray-100 capitalize">{pc.platform}</h4>
                       <span className="badge badge-gray">{currentText.length} chars</span>
                       {currentText !== originalText && (
                         <span className="badge badge-yellow">Edited</span>
@@ -986,7 +986,7 @@ export function ReviewPage() {
                             setViewMode('preview')
                           }
                         }}
-                        className="btn-ghost text-sm text-gray-700 hover:text-primary-600"
+                        className="btn-ghost text-sm text-gray-700 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400"
                       >
                         <Eye className="h-4 w-4 mr-1" />
                         Preview
@@ -997,7 +997,7 @@ export function ReviewPage() {
                           setRegenPromptPlatform((prev) => (prev === pc.platform ? null : pc.platform))
                         }
                         disabled={regeneratingPlatform === pc.platform}
-                        className="btn-ghost text-sm text-primary-600 hover:text-primary-700"
+                        className="btn-ghost text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300"
                       >
                         <Sparkles className="h-4 w-4 mr-1" />
                         Regenerate Text
@@ -1014,22 +1014,22 @@ export function ReviewPage() {
                         type="button"
                         onClick={() => setEditedTexts({ ...editedTexts, [pc.platform]: originalText })}
                         disabled={currentText === originalText}
-                        className="btn-ghost text-sm text-gray-500"
+                        className="btn-ghost text-sm text-gray-500 dark:text-gray-400"
                       >
                         <RotateCcw className="h-4 w-4 mr-1" />
                         Reset
                       </button>
                     </div>
                     {regenPromptPlatform === pc.platform && (
-                      <div className="rounded-lg border border-primary-200 bg-primary-50/50 p-3 space-y-2.5">
+                      <div className="rounded-lg border border-primary-200 dark:border-primary-800 bg-primary-50/50 dark:bg-primary-900/50 p-3 space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
-                          <label className="text-xs font-medium text-gray-800 capitalize">
+                          <label className="text-xs font-medium text-gray-800 dark:text-gray-200 capitalize">
                             What would you like to change for {pc.platform}?
                           </label>
                           <button
                             type="button"
                             onClick={() => setRegenPromptPlatform(null)}
-                            className="text-gray-400 hover:text-gray-600"
+                            className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
                             aria-label="Close prompt"
                           >
                             <X className="h-4 w-4" />
@@ -1044,7 +1044,7 @@ export function ReviewPage() {
                             }))
                           }
                           rows={2}
-                          className="input text-sm bg-white"
+                          className="input text-sm bg-white dark:bg-gray-900"
                           placeholder="e.g., Make it shorter, add a stronger hook, focus more on benefits..."
                           disabled={regeneratingPlatform === pc.platform}
                         />
@@ -1086,8 +1086,8 @@ export function ReviewPage() {
               })}
 
               {/* Hashtags */}
-              <div className="border-t border-gray-200 pt-4">
-                <h4 className="font-medium text-gray-900 mb-3">Hashtags</h4>
+              <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+                <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-3">Hashtags</h4>
                 <div className="flex flex-wrap gap-2">
                   {content.platform_contents
                     .flatMap((pc) => pc.hashtags)
@@ -1103,12 +1103,12 @@ export function ReviewPage() {
           </div>
 
           {/* Safety Check */}
-          <div className="card p-4 border-l-4 border-green-500 bg-green-50">
+          <div className="card p-4 border-l-4 border-green-500 bg-green-50 dark:bg-green-900/40">
             <div className="flex items-center gap-3">
-              <CheckCircle className="h-5 w-5 text-green-600" />
+              <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
               <div>
-                <p className="font-medium text-green-800">Safety check passed</p>
-                <p className="text-sm text-green-700">No policy violations detected in text or image.</p>
+                <p className="font-medium text-green-800 dark:text-green-200">Safety check passed</p>
+                <p className="text-sm text-green-700 dark:text-green-300">No policy violations detected in text or image.</p>
               </div>
             </div>
           </div>
@@ -1116,12 +1116,12 @@ export function ReviewPage() {
           {/* Live Platform Preview Below */}
           {viewMode === 'split' && (
             <div id="platform-preview-below" className="card overflow-hidden">
-              <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between bg-white">
+              <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between bg-white dark:bg-gray-900">
                 <div className="flex items-center gap-2">
-                  <Eye className="h-4 w-4 text-primary-600" />
-                  <h3 className="font-semibold text-gray-900 text-sm">Live Platform Preview</h3>
+                  <Eye className="h-4 w-4 text-primary-600 dark:text-primary-400" />
+                  <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-sm">Live Platform Preview</h3>
                 </div>
-                <span className="text-xs text-gray-500">Updates as you edit above</span>
+                <span className="text-xs text-gray-500 dark:text-gray-400">Updates as you edit above</span>
               </div>
               {renderPlatformPreviewContent()}
             </div>
@@ -1132,22 +1132,22 @@ export function ReviewPage() {
       {/* Image Preview Modal */}
       {previewImageId && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4">
-          <div className="relative w-full max-w-[90vw] max-h-[90vh] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+          <div className="relative w-full max-w-[90vw] max-h-[90vh] bg-white dark:bg-gray-900 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
               <div className="flex items-center gap-2">
-                <Image className="h-5 w-5 text-gray-600" />
-                <span className="text-lg font-semibold text-gray-900">Image Preview</span>
+                <Image className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                <span className="text-lg font-semibold text-gray-900 dark:text-gray-100">Image Preview</span>
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewImageId(null)}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
             
-            <div className="flex-1 flex items-center justify-center bg-gray-50 overflow-auto p-4">
+            <div className="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-800 overflow-auto p-4">
               {previewImageId && (
                 <div className="relative w-full h-full max-w-full max-h-[80vh] flex items-center justify-center">
                   {content.image_variants.find((v) => v.id === previewImageId) && (
@@ -1155,7 +1155,7 @@ export function ReviewPage() {
                       <img
                         src={content.image_variants.find((v) => v.id === previewImageId)!.url}
                         alt="Image preview"
-                        className="w-full h-full object-contain max-w-[85vw] max-h-[80vh] shadow-2xl rounded-lg border border-gray-200"
+                        className="w-full h-full object-contain max-w-[85vw] max-h-[80vh] shadow-2xl rounded-lg border border-gray-200 dark:border-gray-700"
                       />
                       <div className="absolute top-4 left-4 bg-black/60 text-white text-xs px-2 py-1 rounded-md flex items-center gap-2">
                         <Image className="h-4 w-4" />
@@ -1168,9 +1168,9 @@ export function ReviewPage() {
               )}
             </div>
 
-            <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between bg-white">
+            <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between bg-white dark:bg-gray-900">
               <div className="flex items-center gap-3">
-                <span className="text-sm text-gray-600">
+                <span className="text-sm text-gray-600 dark:text-gray-400">
                   Click to zoom, drag to pan
                 </span>
               </div>

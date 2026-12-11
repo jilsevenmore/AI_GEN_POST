@@ -122,18 +122,18 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-lg overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-lg overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
               <Link2 className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-gray-900">Sweven Tenant Connection</h2>
-              <p className="text-xs text-gray-500">Sync CMS leads to Sweven over HMAC-signed webhooks</p>
+              <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Sweven Tenant Connection</h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Sync CMS leads to Sweven over HMAC-signed webhooks</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100">
+          <button onClick={onClose} className="p-1.5 rounded-lg text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -141,39 +141,39 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
         <div className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
           {isLoading ? (
             <div className="py-8 flex justify-center">
-              <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+              <Loader2 className="h-6 w-6 animate-spin text-gray-400 dark:text-gray-500" />
             </div>
           ) : connection?.is_active ? (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-2.5">
+              <div className="p-4 rounded-xl bg-emerald-50/80 dark:bg-emerald-900/80 border border-emerald-200 dark:border-emerald-800 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
                     Connected to {connection.sweven_tenant_name || connection.sweven_tenant_slug}
                   </span>
-                  <span className="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[11px] font-mono text-emerald-800">
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-900/80 text-[11px] font-mono text-emerald-800 dark:text-emerald-200">
                     {connection.sweven_tenant_slug}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 bg-white/80 border border-emerald-200/80 rounded-lg px-2.5 py-1.5">
-                  <code className="text-[11px] text-emerald-800 font-mono truncate flex-1" title={connection.webhook_url}>
+                <div className="flex items-center gap-2 bg-white/80 dark:bg-gray-900/80 border border-emerald-200/80 dark:border-emerald-800/80 rounded-lg px-2.5 py-1.5">
+                  <code className="text-[11px] text-emerald-800 dark:text-emerald-200 font-mono truncate flex-1" title={connection.webhook_url}>
                     {connection.webhook_url}
                   </code>
                   <button
                     type="button"
                     onClick={() => handleCopyUrl(connection.webhook_url)}
-                    className="p-1 rounded text-emerald-700 hover:bg-emerald-100 shrink-0 transition-colors"
+                    className="p-1 rounded text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 shrink-0 transition-colors"
                     title="Copy webhook URL"
                   >
                     {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                   </button>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-700">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-700 dark:text-emerald-300">
                   {connection.connected_by_email && (
                     <span>Authorized by {connection.connected_by_email}</span>
                   )}
                   {connection.last_synced_at && (
-                    <span className="text-emerald-600">
+                    <span className="text-emerald-600 dark:text-emerald-400">
                       Last synced {formatDistanceToNow(new Date(connection.last_synced_at), { addSuffix: true })}
                     </span>
                   )}
@@ -181,7 +181,7 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
               </div>
 
               {connection.last_error && (
-                <div className="p-3 rounded-lg bg-red-50 border border-red-200 flex items-start gap-2 text-xs text-red-700">
+                <div className="p-3 rounded-lg bg-red-50 dark:bg-red-900/40 border border-red-200 dark:border-red-800 flex items-start gap-2 text-xs text-red-700 dark:text-red-300">
                   <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>Last error: {connection.last_error}</span>
                 </div>
@@ -211,7 +211,7 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
                 <button
                   onClick={() => disconnectMutation.mutate()}
                   disabled={disconnectMutation.isPending}
-                  className="ml-auto px-3.5 py-2 text-xs rounded-lg border border-red-200 text-red-600 hover:bg-red-50 inline-flex items-center gap-1.5"
+                  className="ml-auto px-3.5 py-2 text-xs rounded-lg border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/40 inline-flex items-center gap-1.5"
                 >
                   {disconnectMutation.isPending ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -225,29 +225,29 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
               {deliveries.length > 0 && (
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-xs font-semibold text-gray-700">Recent Deliveries</h3>
-                    <span className="text-[11px] text-gray-400">
+                    <h3 className="text-xs font-semibold text-gray-700 dark:text-gray-300">Recent Deliveries</h3>
+                    <span className="text-[11px] text-gray-400 dark:text-gray-500">
                       Last {deliveries.length} {deliveries.length === 1 ? 'event' : 'events'}
                     </span>
                   </div>
-                  <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl max-h-56 overflow-y-auto">
+                  <div className="divide-y divide-gray-100 dark:divide-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl max-h-56 overflow-y-auto">
                     {deliveries.map((d) => {
                       const timestamp = d.delivered_at || d.created_at
                       return (
                         <div key={d.id} className="px-3 py-2 text-xs flex items-center justify-between gap-3">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="font-medium text-gray-800">{d.event_type}</span>
+                              <span className="font-medium text-gray-800 dark:text-gray-200">{d.event_type}</span>
                               {d.attempt_count > 1 && (
-                                <span className="text-[10px] text-gray-400">
+                                <span className="text-[10px] text-gray-400 dark:text-gray-500">
                                   ({d.attempt_count} attempts)
                                 </span>
                               )}
                             </div>
                             {d.last_error ? (
-                              <p className="text-[11px] text-red-600 truncate max-w-[260px]">{d.last_error}</p>
+                              <p className="text-[11px] text-red-600 dark:text-red-400 truncate max-w-[260px]">{d.last_error}</p>
                             ) : timestamp ? (
-                              <p className="text-[11px] text-gray-400">
+                              <p className="text-[11px] text-gray-400 dark:text-gray-500">
                                 {formatDistanceToNow(new Date(timestamp), { addSuffix: true })}
                               </p>
                             ) : null}
@@ -255,10 +255,10 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
                           <span
                             className={`px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${
                               d.status === 'delivered'
-                                ? 'bg-emerald-100 text-emerald-700'
+                                ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300'
                                 : d.status === 'failed'
-                                ? 'bg-red-100 text-red-700'
-                                : 'bg-amber-100 text-amber-700'
+                                ? 'bg-red-100 dark:bg-red-900/60 text-red-700 dark:text-red-300'
+                                : 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300'
                             }`}
                           >
                             {d.status} {d.http_status ? `(${d.http_status})` : ''}
@@ -279,7 +279,7 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
               className="space-y-3.5"
             >
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Sweven Server URL (ngrok / HTTPS)
                 </label>
                 <input
@@ -293,8 +293,8 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Sweven Tenant Slug <span className="text-gray-400">(optional if email is unique)</span>
+                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Sweven Tenant Slug <span className="text-gray-400 dark:text-gray-500">(optional if email is unique)</span>
                 </label>
                 <input
                   type="text"
@@ -307,7 +307,7 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Sweven Email</label>
+                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Sweven Email</label>
                   <input
                     type="email"
                     required
@@ -318,7 +318,7 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Sweven Password</label>
+                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Sweven Password</label>
                   <input
                     type="password"
                     required
@@ -330,7 +330,7 @@ export function SwevenConnectModal({ open, onClose }: SwevenConnectModalProps) {
                 </div>
               </div>
 
-              <p className="text-[11px] text-gray-500">
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">
                 Your password is used once to verify tenant authorization and is never stored.
               </p>
 

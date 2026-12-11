@@ -1,0 +1,131 @@
+# AI Gen Post — full stack in Docker (single-file setup).
+#
+#   docker compose up -d --build     # postgres + redis + backend + Vite frontend + ngrok
+#
+# This is the dev workflow as the default: source is bind-mounted for hot
+# reload, and the ngrok service tunnels the frontend to its public domain
+# (token from NGROK_AUTHTOKEN in the root .env, see .env.example).
+#
+# Secrets / API keys live in backend/.env (see backend/.env.example).
+# Infra-level settings (db credentials, host ports) can be overridden in a
+# root .env file (see .env.example). Existing infra_* volumes from the old
+# infra/docker-compose.yml are reused, so database data is preserved.
+
+name: ai_gen_post
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ai_gen_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ai_gen_post}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-ai_gen_post}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: ai_gen_redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ai_gen_backend
+    restart: unless-stopped
+    # Hot reload; --reload-dir scopes watching to the app package so the host
+    # venv/ inside the bind mount is not watched.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/app"]
+    # API keys etc. from backend/.env when present; harmless when absent.
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      # These override backend/.env: inside the Compose network the services
+      # are reached by service name, not localhost.
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-ai_gen_post}
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: development
+      # Logs go to stdout/stderr (`docker compose logs`) and, with
+      # LOG_TO_FILE=true, also to the file logs under /app/logs.
+      LOG_TO_FILE: "${LOG_TO_FILE:-true}"
+      # Host Ollama (optional prompt enhancement) is reachable via the host.
+      OLLAMA_BASE_URL: http://host.docker.internal:11434/v1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      # Bind mount for hot reload; dependencies live in /opt/venv in the
+      # image, so the host venv/ folder never interferes.
+      - ./backend:/app
+      - backend_logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Vite dev server (same as the previous native setup), bind-mounted for
+  # hot reload. Frontend env vars (VITE_*) come from frontend/.env.
+  # Public exposure is via the ngrok service below.
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ai_gen_frontend
+    restart: unless-stopped
+    # Vite proxy target inside the Compose network (see vite.config.ts).
+    environment:
+      VITE_DEV_PROXY_TARGET: http://backend:8000
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    depends_on:
+      - backend
+
+  # Public tunnel (previous setup, started by Docker itself).
+  # Token from NGROK_AUTHTOKEN in the root .env; targets the frontend
+  # service by name. Inspect UI: http://localhost:4040
+  ngrok:
+    image: ngrok/ngrok:3
+    container_name: ai_gen_ngrok
+    restart: unless-stopped
+    command: ["http", "--domain=${NGROK_DOMAIN:-hardened-desktop-darn.ngrok-free.dev}", "frontend:5173"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    ports:
+      - "4040:4040"
+    depends_on:
+      - frontend
+
+# Explicit names reuse the volumes created by the former infra/ project.
+volumes:
+  postgres_data:
+    name: infra_postgres_data
+  redis_data:
+    name: infra_redis_data
+  backend_logs:
+  frontend_node_modules:

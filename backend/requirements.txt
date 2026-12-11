@@ -3,6 +3,7 @@ fastapi
 uvicorn[standard]==0.32.0
 pydantic==2.9.2
 pydantic-settings==2.5.2
+email-validator==2.3.0
 python-dotenv==1.0.1
 
 # Database
@@ -54,6 +55,11 @@ huggingface_hub==0.24.6
 
 # Image processing
 pillow==10.4.0
+
+# Source document text extraction (.pdf, .pptx, .docx)
+pypdf
+python-pptx
+python-docx
 
 # Cloudinary
 cloudinary==1.40.0

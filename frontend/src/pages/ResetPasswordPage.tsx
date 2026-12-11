@@ -67,7 +67,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex bg-gray-50">
+    <div className="min-h-screen flex bg-gray-50 dark:bg-gray-800">
       <SEO title="Reset Password" description="Reset your AI Gen Post password." path="/reset-password" />
 
       {/* Left brand panel */}
@@ -80,7 +80,7 @@ export function ResetPasswordPage() {
         <div className="relative flex items-center gap-3 mb-8">
           <button
             onClick={() => navigate('/login')}
-            className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center hover:bg-white/20 transition-colors"
+            className="w-8 h-8 rounded-lg bg-white/10 dark:bg-gray-900/10 flex items-center justify-center hover:bg-white/20 dark:hover:bg-gray-900/20 transition-colors"
           >
             <ArrowLeft className="h-4 w-4 text-white" />
           </button>
@@ -100,13 +100,13 @@ export function ResetPasswordPage() {
                 password
               </span>
             </h2>
-            <p className="mt-4 text-gray-400 text-lg leading-relaxed">
+            <p className="mt-4 text-gray-400 dark:text-gray-500 text-lg leading-relaxed">
               Enter the 6-digit code sent to your email and choose a new password.
             </p>
           </div>
         </div>
 
-        <p className="relative text-gray-600 text-xs">© 2026 EVENMORE INFOTECH</p>
+        <p className="relative text-gray-600 dark:text-gray-400 text-xs">© 2026 EVENMORE INFOTECH</p>
       </div>
 
       {/* Right form panel */}
@@ -114,8 +114,8 @@ export function ResetPasswordPage() {
         <div className="w-full max-w-md">
           <div className="card p-6 sm:p-8 shadow-sm">
             <div className="mb-8">
-              <h1 className="text-2xl font-bold text-gray-900">Reset password</h1>
-              <p className="mt-1.5 text-gray-500 text-sm">
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Reset password</h1>
+              <p className="mt-1.5 text-gray-500 dark:text-gray-400 text-sm">
                 Enter your reset code and create a new password.
               </p>
             </div>
@@ -124,7 +124,7 @@ export function ResetPasswordPage() {
               <div>
                 <label htmlFor="code" className="label">Reset code</label>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-gray-400" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-gray-400 dark:text-gray-500" />
                   <input
                     {...register('code')}
                     id="code"
@@ -138,14 +138,14 @@ export function ResetPasswordPage() {
                   />
                 </div>
                 {errors.code && (
-                  <p className="mt-1.5 text-xs text-red-600">{errors.code.message}</p>
+                  <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{errors.code.message}</p>
                 )}
               </div>
 
               <div>
                 <label htmlFor="newPassword" className="label">New password</label>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-gray-400" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-gray-400 dark:text-gray-500" />
                   <input
                     {...register('newPassword')}
                     id="newPassword"
@@ -159,21 +159,21 @@ export function ResetPasswordPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
                 {errors.newPassword && (
-                  <p className="mt-1.5 text-xs text-red-600">{errors.newPassword.message}</p>
+                  <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{errors.newPassword.message}</p>
                 )}
               </div>
 
               <div>
                 <label htmlFor="confirmPassword" className="label">Confirm password</label>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-gray-400" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-gray-400 dark:text-gray-500" />
                   <input
                     {...register('confirmPassword')}
                     id="confirmPassword"
@@ -187,14 +187,14 @@ export function ResetPasswordPage() {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
                     aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                   >
                     {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
                 {errors.confirmPassword && (
-                  <p className="mt-1.5 text-xs text-red-600">{errors.confirmPassword.message}</p>
+                  <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{errors.confirmPassword.message}</p>
                 )}
               </div>
 
@@ -215,9 +215,9 @@ export function ResetPasswordPage() {
               </button>
             </form>
 
-            <p className="mt-6 text-center text-sm text-gray-500">
+            <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
               Didn't receive a code?{' '}
-              <Link to="/forgot-password" className="text-primary-600 hover:text-primary-700 font-medium">
+              <Link to="/forgot-password" className="text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium">
                 Request again
               </Link>
             </p>

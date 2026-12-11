@@ -52,18 +52,18 @@ export function QuickCreateModal({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-gray-100"
+        className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-gray-100 dark:border-gray-800"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/70">
-          <div className="flex items-center gap-2 text-sm font-semibold text-gray-800">
-            <Sparkles className="h-4 w-4 text-primary-600" />
+        <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-gray-50/70 dark:bg-gray-800/70">
+          <div className="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-gray-200">
+            <Sparkles className="h-4 w-4 text-primary-600 dark:text-primary-400" />
             <span>Plan Post for Date</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-200/60 transition-colors"
+            className="p-1.5 rounded-full text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-200/60 transition-colors"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
@@ -79,17 +79,17 @@ export function QuickCreateModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Add occasion or post topic..."
-              className="w-full text-lg font-medium text-gray-900 placeholder-gray-400 border-0 border-b-2 border-gray-200 focus:border-blue-600 focus:ring-0 pb-2 outline-none transition-colors"
+              className="w-full text-lg font-medium text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 border-0 border-b-2 border-gray-200 dark:border-gray-700 focus:border-blue-600 focus:ring-0 pb-2 outline-none transition-colors"
             />
           </div>
 
-          <div className="flex items-center gap-4 text-xs text-gray-600">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gray-100 font-medium">
-              <Calendar className="h-3.5 w-3.5 text-gray-500" />
+          <div className="flex items-center gap-4 text-xs text-gray-600 dark:text-gray-400">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 font-medium">
+              <Calendar className="h-3.5 w-3.5 text-gray-500 dark:text-gray-400" />
               {format(date, 'EEEE, MMM d, yyyy')}
             </span>
             {timeStr && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 font-medium">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-medium">
                 <Clock className="h-3.5 w-3.5" />
                 {initialHour !== null && initialHour !== undefined
                   ? `${initialHour % 12 === 0 ? 12 : initialHour % 12}:00 ${initialHour >= 12 ? 'PM' : 'AM'}`
@@ -99,7 +99,7 @@ export function QuickCreateModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1.5">
+            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1.5">
               Context / Notes (optional)
             </label>
             <textarea

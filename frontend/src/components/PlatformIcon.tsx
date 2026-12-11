@@ -38,8 +38,8 @@ export const platformColors: Record<string, string> = {
 }
 
 export const platformBadgeColors: Record<string, string> = {
-  instagram: 'bg-pink-50 text-pink-700 border-pink-200',
-  facebook: 'bg-blue-50 text-blue-700 border-blue-200',
-  linkedin: 'bg-sky-50 text-sky-700 border-sky-200',
-  twitter: 'bg-gray-100 text-gray-800 border-gray-200',
+  instagram: 'bg-pink-50 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300 border-pink-200 dark:border-pink-800',
+  facebook: 'bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800',
+  linkedin: 'bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+  twitter: 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 border-gray-200 dark:border-gray-700',
 }

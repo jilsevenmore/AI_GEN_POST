@@ -49,7 +49,7 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex bg-gray-50">
+    <div className="min-h-screen flex bg-gray-50 dark:bg-gray-800">
       <SEO title="Forgot Password" description="Reset your AI Gen Post password." path="/forgot-password" />
 
       {/* Left brand panel */}
@@ -62,7 +62,7 @@ export function ForgotPasswordPage() {
         <div className="relative flex items-center gap-3 mb-8">
           <button
             onClick={() => navigate('/login')}
-            className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center hover:bg-white/20 transition-colors"
+            className="w-8 h-8 rounded-lg bg-white/10 dark:bg-gray-900/10 flex items-center justify-center hover:bg-white/20 dark:hover:bg-gray-900/20 transition-colors"
           >
             <ArrowLeft className="h-4 w-4 text-white" />
           </button>
@@ -82,13 +82,13 @@ export function ForgotPasswordPage() {
                 password
               </span>
             </h2>
-            <p className="mt-4 text-gray-400 text-lg leading-relaxed">
+            <p className="mt-4 text-gray-400 dark:text-gray-500 text-lg leading-relaxed">
               Enter your email and we'll send you a 6-digit reset code.
             </p>
           </div>
         </div>
 
-        <p className="relative text-gray-600 text-xs">© 2026 EVENMORE INFOTECH</p>
+        <p className="relative text-gray-600 dark:text-gray-400 text-xs">© 2026 EVENMORE INFOTECH</p>
       </div>
 
       {/* Right form panel */}
@@ -98,8 +98,8 @@ export function ForgotPasswordPage() {
             {step === 'request' ? (
               <div className="space-y-5">
                 <div className="mb-8">
-                  <h1 className="text-2xl font-bold text-gray-900">Forgot password</h1>
-                  <p className="mt-1.5 text-gray-500 text-sm">
+                  <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Forgot password</h1>
+                  <p className="mt-1.5 text-gray-500 dark:text-gray-400 text-sm">
                     No worries, it happens. Enter your email below and we'll send you a reset code.
                   </p>
                 </div>
@@ -108,7 +108,7 @@ export function ForgotPasswordPage() {
                   <div>
                     <label htmlFor="email" className="label">Email address</label>
                     <div className="relative">
-                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-gray-400" />
+                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-gray-400 dark:text-gray-500" />
                       <input
                         {...register('email')}
                         id="email"
@@ -121,7 +121,7 @@ export function ForgotPasswordPage() {
                       />
                     </div>
                     {errors.email && (
-                      <p className="mt-1.5 text-xs text-red-600">{errors.email.message}</p>
+                      <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{errors.email.message}</p>
                     )}
                   </div>
 
@@ -142,20 +142,20 @@ export function ForgotPasswordPage() {
                   </button>
                 </form>
 
-                <p className="mt-6 text-center text-sm text-gray-500">
+                <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
                   Remember your password?{' '}
-                  <Link to="/login" className="text-primary-600 hover:text-primary-700 font-medium">
+                  <Link to="/login" className="text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium">
                     Sign in
                   </Link>
                 </p>
               </div>
             ) : (
               <div className="text-center py-8 space-y-4">
-                <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
-                  <CheckCircle className="h-8 w-8 text-green-600" />
+                <div className="w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/60 flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle className="h-8 w-8 text-green-600 dark:text-green-400" />
                 </div>
-                <h2 className="text-2xl font-bold text-gray-900">Code sent!</h2>
-                <p className="mt-2 text-gray-500 text-sm">
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Code sent!</h2>
+                <p className="mt-2 text-gray-500 dark:text-gray-400 text-sm">
                   Check your inbox for the 6-digit reset code.
                 </p>
 

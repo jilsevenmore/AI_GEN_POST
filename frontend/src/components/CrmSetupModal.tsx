@@ -241,24 +241,24 @@ export function CrmSetupModal({
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-gray-200">
+      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-gray-200 dark:border-gray-700">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between shrink-0">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
               {conn ? 'Configure CRM Integration' : 'Connect CRM (Google Forms & Sheets)'}
             </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
               Per-tenant lead pipeline synced via webhook & Google Sheets
             </p>
           </div>
-          <button onClick={onClose} className="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg">
+          <button onClick={onClose} className="p-1.5 text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 rounded-lg">
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Stepper */}
-        <div className="px-6 py-3 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center gap-2 sm:gap-4 text-xs font-medium shrink-0">
+        <div className="px-6 py-3 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex flex-wrap items-center gap-2 sm:gap-4 text-xs font-medium shrink-0">
           {[
             { id: 1, label: '1. Tenant Connection', icon: Webhook },
             { id: 2, label: '2. Google Sheet & Columns', icon: FileSpreadsheet },
@@ -276,8 +276,8 @@ export function CrmSetupModal({
                   active
                     ? 'bg-primary-600 text-white'
                     : done
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'text-gray-500 hover:bg-gray-200/60'
+                    ? 'bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                    : 'text-gray-500 dark:text-gray-400 hover:bg-gray-200/60'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -292,7 +292,7 @@ export function CrmSetupModal({
           {step === 1 && (
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   CRM Source Name
                 </label>
                 <input
@@ -302,11 +302,11 @@ export function CrmSetupModal({
                   placeholder="e.g., Website Contact Form"
                   className="input w-full"
                 />
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                   Each organization/tenant gets its own isolated webhook token, signing secret, and lead table.
                 </p>
               </div>
-              <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 space-y-1">
+              <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-900/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200 space-y-1">
                 <p className="font-semibold">How this works</p>
                 <p>
                   1) Select your Google Form&apos;s response sheet (via Google OAuth or pasting your sheet headers).
@@ -319,13 +319,13 @@ export function CrmSetupModal({
 
           {step === 2 && conn && (
             <div className="space-y-5">
-              <div className="p-4 rounded-xl border border-gray-200 bg-gray-50 space-y-3">
+              <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h4 className="text-sm font-semibold text-gray-900">
+                    <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                       Google Account (Share Sheet Access)
                     </h4>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
                       {!conn.google_oauth_configured
                         ? 'Add GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in backend/.env to enable 1-click Google OAuth Sheet Picker (or use Apps Script webhook in Step 3).'
                         : conn.has_google_oauth
@@ -355,7 +355,7 @@ export function CrmSetupModal({
                       </button>
                     )
                   ) : (
-                    <span className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 shrink-0">
+                    <span className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 shrink-0">
                       OAuth Not Configured
                     </span>
                   )}
@@ -370,8 +370,8 @@ export function CrmSetupModal({
                           onClick={() => handlePickSpreadsheet(sp.id, sp.name)}
                           className={`text-left p-2.5 rounded-lg border text-xs transition-colors ${
                             conn.spreadsheet_id === sp.id
-                              ? 'border-primary-500 bg-primary-50 text-primary-900 font-medium'
-                              : 'border-gray-200 bg-white hover:border-gray-300'
+                              ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/40 text-primary-900 dark:text-primary-100 font-medium'
+                              : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:border-gray-300 dark:hover:border-gray-600'
                           }`}
                         >
                           {sp.name}
@@ -390,7 +390,7 @@ export function CrmSetupModal({
                           className={`px-3 py-1.5 rounded-lg text-xs border ${
                             sheetName === tab.sheet_name
                               ? 'bg-primary-600 text-white border-primary-600'
-                              : 'bg-white text-gray-700 border-gray-200'
+                              : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700'
                           }`}
                         >
                           {tab.sheet_name} ({tab.headers.length} cols)
@@ -404,7 +404,7 @@ export function CrmSetupModal({
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
                       Google Sheet Name
                     </label>
                     <input
@@ -416,7 +416,7 @@ export function CrmSetupModal({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
                       Sheet Tab Name
                     </label>
                     <input
@@ -432,7 +432,7 @@ export function CrmSetupModal({
                 {availableCols.length > 0 ? (
                   <div>
                     <div className="flex items-center justify-between mb-2">
-                      <label className="block text-xs font-medium text-gray-700">
+                      <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">
                         Select Columns to Keep ({selectedCols.length} of {availableCols.length} selected)
                       </label>
                       <div className="flex items-center gap-2 text-xs">
@@ -448,7 +448,7 @@ export function CrmSetupModal({
                               }))
                             )
                           }
-                          className="text-primary-600 hover:text-primary-700 font-medium"
+                          className="text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium"
                         >
                           Select All
                         </button>
@@ -456,13 +456,13 @@ export function CrmSetupModal({
                         <button
                           type="button"
                           onClick={() => setSelectedCols([])}
-                          className="text-gray-500 hover:text-gray-700 font-medium"
+                          className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 font-medium"
                         >
                           Deselect All
                         </button>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 border border-gray-200 rounded-xl bg-gray-50 max-h-48 overflow-y-auto">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-800 max-h-48 overflow-y-auto">
                       {availableCols.map((colKey) => {
                         const checked = selectedCols.some((c) => c.key === colKey)
                         return (
@@ -470,15 +470,15 @@ export function CrmSetupModal({
                             key={colKey}
                             className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
                               checked
-                                ? 'bg-white border-primary-300 text-gray-900 font-medium shadow-2xs'
-                                : 'bg-gray-100/70 border-transparent text-gray-500 hover:bg-white'
+                                ? 'bg-white dark:bg-gray-900 border-primary-300 text-gray-900 dark:text-gray-100 font-medium shadow-2xs'
+                                : 'bg-gray-100/70 dark:bg-gray-700/70 border-transparent text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-900'
                             }`}
                           >
                             <input
                               type="checkbox"
                               checked={checked}
                               onChange={() => toggleColumn(colKey)}
-                              className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                              className="rounded border-gray-300 dark:border-gray-600 text-primary-600 dark:text-primary-400 focus:ring-primary-500"
                             />
                             <span className="truncate" title={colKey}>
                               {colKey}
@@ -490,7 +490,7 @@ export function CrmSetupModal({
                   </div>
                 ) : (
                   <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
                       Sheet Column Headers (comma-separated, Row 1 of your Google Sheet)
                     </label>
                     <textarea
@@ -500,7 +500,7 @@ export function CrmSetupModal({
                       className="input w-full text-sm font-mono"
                       placeholder="Timestamp, Full Name, Email, Phone, Budget, Notes"
                     />
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                       Tip: Load a Google Sheet above to pick columns with checkboxes, or paste Row 1 headers here.
                     </p>
                   </div>
@@ -511,14 +511,14 @@ export function CrmSetupModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 flex items-center justify-between shrink-0">
           <div>
             {conn && (
               <button
                 type="button"
                 onClick={handleDelete}
                 disabled={loading}
-                className="text-xs text-red-600 hover:text-red-700 font-medium flex items-center gap-1"
+                className="text-xs text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 font-medium flex items-center gap-1"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Disconnect CRM

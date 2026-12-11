@@ -155,8 +155,8 @@ class JobCreate(BaseModel):
     use_references: bool = True
     reference_image_ids: List[UUID] = Field(default_factory=list)
     source_context: Optional[str] = Field(
-        None, max_length=50000,
-        description="Extracted text from an attached source document (.md/.txt) used as generation context."
+        None, max_length=200000,
+        description="Extracted text from an attached source document (.md/.txt/.csv/.pdf/.pptx/.docx) used as generation context."
     )
     source_file_name: Optional[str] = Field(None, description="Original name of the attached source file.")
     source_file_url: Optional[str] = Field(None, description="Storage URL of the attached source file.")

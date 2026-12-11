@@ -59,13 +59,13 @@ export function TimeGridView({
   }, [])
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 bg-white">
+    <div className="flex flex-col flex-1 min-h-0 bg-white dark:bg-gray-900">
       {/* Sticky Day Headers + All-Day Row */}
-      <div className="border-b border-gray-200 bg-white flex-shrink-0">
+      <div className="border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex-shrink-0">
         <div className="flex">
           {/* Left gutter */}
-          <div className="w-16 flex-shrink-0 border-r border-gray-100 flex items-end justify-end pr-2 pb-1">
-            <span className="text-[10px] font-medium text-gray-400">GMT</span>
+          <div className="w-16 flex-shrink-0 border-r border-gray-100 dark:border-gray-800 flex items-end justify-end pr-2 pb-1">
+            <span className="text-[10px] font-medium text-gray-400 dark:text-gray-500">GMT</span>
           </div>
 
           {/* Day header columns */}
@@ -78,12 +78,12 @@ export function TimeGridView({
               return (
                 <div
                   key={day.toISOString()}
-                  className="py-2.5 px-2 text-center border-r border-gray-100 last:border-r-0"
+                  className="py-2.5 px-2 text-center border-r border-gray-100 dark:border-gray-800 last:border-r-0"
                 >
                   <div
                     className={clsx(
                       'text-[11px] font-semibold uppercase tracking-wider',
-                      today ? 'text-blue-600' : 'text-gray-500'
+                      today ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'
                     )}
                   >
                     {format(day, 'EEE')}
@@ -93,7 +93,7 @@ export function TimeGridView({
                       'w-9 h-9 mx-auto mt-1 rounded-full flex items-center justify-center text-lg font-medium',
                       today
                         ? 'bg-blue-600 text-white font-semibold shadow-sm'
-                        : 'text-gray-800'
+                        : 'text-gray-800 dark:text-gray-200'
                     )}
                   >
                     {day.getDate()}
@@ -105,9 +105,9 @@ export function TimeGridView({
         </div>
 
         {/* All-day / Festivals row */}
-        <div className="flex border-t border-gray-100">
-          <div className="w-16 flex-shrink-0 border-r border-gray-100 py-1.5 pr-2 text-right">
-            <span className="text-[10px] font-medium text-gray-400">All day</span>
+        <div className="flex border-t border-gray-100 dark:border-gray-800">
+          <div className="w-16 flex-shrink-0 border-r border-gray-100 dark:border-gray-800 py-1.5 pr-2 text-right">
+            <span className="text-[10px] font-medium text-gray-400 dark:text-gray-500">All day</span>
           </div>
           <div
             className="flex-1 grid"
@@ -121,7 +121,7 @@ export function TimeGridView({
               return (
                 <div
                   key={dateKey}
-                  className="p-1 space-y-1 border-r border-gray-100 last:border-r-0 min-h-[30px]"
+                  className="p-1 space-y-1 border-r border-gray-100 dark:border-gray-800 last:border-r-0 min-h-[30px]"
                 >
                   {allDayEvents.map((ev) => {
                     const style = CALENDAR_SOURCE_STYLES[ev.source] || CALENDAR_SOURCE_STYLES.google
@@ -151,7 +151,7 @@ export function TimeGridView({
       <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin relative">
         <div className="flex relative" style={{ height: `${HOURS.length * HOUR_HEIGHT}px` }}>
           {/* Hour labels gutter */}
-          <div className="w-16 flex-shrink-0 border-r border-gray-100 relative select-none bg-white">
+          <div className="w-16 flex-shrink-0 border-r border-gray-100 dark:border-gray-800 relative select-none bg-white dark:bg-gray-900">
             {HOURS.map((hour) => (
               <div
                 key={hour}
@@ -159,7 +159,7 @@ export function TimeGridView({
                 style={{ height: `${HOUR_HEIGHT}px` }}
               >
                 {hour > 0 && (
-                  <span className="absolute -top-2 right-2 text-[10px] font-medium text-gray-400">
+                  <span className="absolute -top-2 right-2 text-[10px] font-medium text-gray-400 dark:text-gray-500">
                     {formatHourLabel(hour)}
                   </span>
                 )}
@@ -182,7 +182,7 @@ export function TimeGridView({
               return (
                 <div
                   key={dateKey}
-                  className="relative border-r border-gray-100 last:border-r-0"
+                  className="relative border-r border-gray-100 dark:border-gray-800 last:border-r-0"
                 >
                   {/* Hour slot click targets */}
                   {HOURS.map((hour) => (
@@ -190,7 +190,7 @@ export function TimeGridView({
                       key={hour}
                       onClick={() => onSlotClick(day, hour)}
                       style={{ height: `${HOUR_HEIGHT}px` }}
-                      className="border-b border-gray-100 hover:bg-blue-50/30 transition-colors cursor-pointer"
+                      className="border-b border-gray-100 dark:border-gray-800 hover:bg-blue-50/30 dark:hover:bg-blue-900/30 transition-colors cursor-pointer"
                     />
                   ))}
 

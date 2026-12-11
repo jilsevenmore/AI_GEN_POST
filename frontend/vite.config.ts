@@ -13,7 +13,9 @@ export default defineConfig({
     allowedHosts: ['hardened-desktop-darn.ngrok-free.dev', 'localhost'],
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        // Inside Docker the backend is the `backend`
+        // service, not localhost on the frontend container.
+        target: process.env.VITE_DEV_PROXY_TARGET || 'http://localhost:8000',
         changeOrigin: true,
         ws: true,
       },

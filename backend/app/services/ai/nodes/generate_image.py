@@ -1,5 +1,6 @@
 """Node 3b: Generate image using GPT Image 2.5 Sunburst (runs in parallel with text)."""
 import logging
+import re
 import uuid
 import time
 import httpx
@@ -573,6 +574,45 @@ def _aspect_to_dimensions(aspect_ratio: str) -> tuple:
     return ratios.get(aspect_ratio, (1024, 1024))
 
 
+# Appended to the final image prompt when the scene depicts people, so the
+# image model renders distinct individuals instead of cloning one template
+# face across a group. Wording is conditional ("If multiple people...") so it
+# is harmless for single-person scenes. Keep it free of reserved overlay
+# wording (existing brand-integration tests assert on the final prompt).
+PEOPLE_DIVERSITY_GUIDANCE = (
+    "If multiple people are shown, depict 3-5 distinct individuals with varied "
+    "ages, hairstyles, ethnicities, eyewear, and natural expressions — "
+    "never duplicate or clone faces."
+)
+
+_PEOPLE_PROMPT_RE = re.compile(
+    r"\b(?:people|person|man|woman|men|women|"
+    r"teams?|groups?|colleagues?|employees?|crowds?|famil(?:y|ies)|"
+    r"friends?|staff|celebrat(?:e|ion|ions|ing|ed)?|"
+    r"coworkers?|co-workers?|portrait\s+of\s+(?:a\s+)?(?:team|group)|"
+    r"students?|children|kids?|audience|attendees?|guests?|participants?|"
+    r"gatherings?|members?|developers?|engineers?|"
+    # "party" must not fire inside "third-party"/"third party": the hyphen
+    # creates a word boundary, so explicitly exclude that preceding context.
+    r"(?<!third[- ])part(?:y|ies))\b",
+    re.IGNORECASE,
+)
+
+
+def _prompt_depicts_people(text: str) -> bool:
+    """Return True when a prompt appears to depict people/a group of people.
+
+    Word-boundary matching avoids false positives on words such as
+    "teamwork" or substrings inside unrelated words, and a negative
+    lookbehind keeps "party" from matching inside "third-party".
+    Product, landscape, architecture, and software-UI prompts return False
+    so no people-specific guidance is injected for them.
+    """
+    if not text:
+        return False
+    return bool(_PEOPLE_PROMPT_RE.search(str(text)))
+
+
 def _build_image_prompt(
     base_prompt: str,
     aspect_ratio: str,
@@ -588,9 +628,13 @@ def _build_image_prompt(
 
     Brand Kit elements are integrated naturally into the visual composition
     (typography, signage, badges, footer/banner, or blended logo placement)
-    rather than being stamped as corner overlays.
+    rather than being stamped on as overlays.
     """
     parts = [base_prompt]
+
+    # Anti-cloning: only for people/group scenes, never for product/UI shots.
+    if _prompt_depicts_people(base_prompt):
+        parts.append(PEOPLE_DIVERSITY_GUIDANCE)
     
     if brand.primary_color:
         parts.append(f"Primary brand color: {brand.primary_color}")
@@ -612,20 +656,26 @@ def _build_image_prompt(
     # Natural brand integration: weave brand identity into the visual composition.
     if include_company_name and getattr(brand, "company_name", None):
         parts.append(
-            f"Naturally integrate the brand/company name '{brand.company_name}' into the visual composition "
-            "(e.g. as typography, signage, a badge, or a cohesive design element) — "
-            "not as a separate overlay box or sticker."
+            f"The brand/company name '{brand.company_name}' MUST appear visibly and legibly in the scene "
+            "(e.g. as the main signage, banner, building or vehicle lettering, typography, or a badge), "
+            "integrated naturally into the composition — not as a separate overlay box or sticker."
         )
     if include_address and getattr(brand, "address", None):
         parts.append(
-            f"Weave the address '{brand.address}' cleanly into a footer, banner, or design element "
-            "if appropriate for the composition — not as an overlay."
+            f"Include the address '{brand.address}' exactly once, in a single placement that fits the scene and its mood — "
+            "for example clean matching typography (optionally with a small location pin integrated into the text) "
+            "set directly on the background or in a footer/banner, subtly printed on an invitation card, or carved/lettered "
+            "onto a venue sign — matching the scene's palette, lighting, and font style, never rendered as a pasted white "
+            "cutout box, rectangular card, or floating map-pin sticker. "
+            "Never repeat the address in multiple places: choose ONE placement only and do not put it both in a footer "
+            "and on signage, lettering, or objects."
         )
     if include_logo and logo_url:
         parts.append(
             f"The provided brand logo (image input) should be blended organically into the scene "
             "(e.g. on signage, packaging, a wall, uniform, or product) — "
-            "not pasted as a sticker or watermark."
+            "not pasted as a sticker or watermark. "
+            "Place the logo cleanly once — do not duplicate the logo or any text inside it across multiple surfaces."
         )
     elif include_logo and getattr(brand, "company_name", None):
         parts.append(
@@ -633,9 +683,14 @@ def _build_image_prompt(
             "signage, or cohesive design element) integrated naturally into the composition."
         )
     if getattr(brand, "tagline", None):
-        parts.append(
-            f"Subtle supporting brand messaging: '{brand.tagline}' — include only if it fits the composition naturally."
+        tagline_instruction = (
+            f"Subtle supporting brand messaging: '{brand.tagline}' — use it at most once "
+            "as small supporting copy, only if it fits the composition naturally, and never "
+            "repeat it across multiple signs, vehicles, or objects."
         )
+        if include_company_name and getattr(brand, "company_name", None):
+            tagline_instruction += f" Keep '{brand.company_name}' more prominent than the tagline."
+        parts.append(tagline_instruction)
     
     parts.append(f"Aspect ratio: {aspect_ratio}")
     parts.append("High quality, professional, sharp details")

@@ -8,7 +8,7 @@ export function Skeleton({ className }: SkeletonProps) {
   return (
     <div
       className={clsx(
-        'rounded-lg bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100 bg-[length:200%_100%]',
+        'rounded-lg bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100 bg-[length:200%_100%] dark:from-gray-800 dark:via-gray-700 dark:to-gray-800',
         className
       )}
       style={{ animation: 'shimmer 1.6s linear infinite' }}

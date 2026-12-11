@@ -19,7 +19,7 @@ from app.models.brand_kit import BrandKit
 from app.models.channel import ChannelConnection as ChannelConnectionModel
 from app.models.publish import PublishAttempt
 from app.services.ai.graph import resume_after_review
-from app.services.ai.nodes.adapt_platforms import regenerate_platform_text
+from app.services.ai.nodes.adapt_platforms import regenerate_platform_text, regenerate_platform_hashtags
 from app.services.cloudinary_service import upload_image_to_cloudinary
 from app.services.publisher import get_publisher
 from app.services.publish_queue import get_publishing_queue
@@ -247,6 +247,26 @@ async def regenerate_single_platform_text(
     existing_entry["text"] = updated_text
     existing_entry["character_count"] = len(updated_text)
     existing_entry["chat_history"] = updated_history
+
+    # Refresh hashtags from the rewritten caption; a hashtag failure must
+    # never fail the text regeneration (keep the existing tags on error).
+    try:
+        refreshed_hashtags = await regenerate_platform_hashtags(
+            platform=target_platform,
+            text=updated_text,
+            title=job.title,
+            topic=job.topic,
+            keywords=job.keywords or [],
+            company_name=(brand_kit.company_name if brand_kit else None) or "Company",
+            company_openai_only=bool(brand_kit.use_openai_only) if brand_kit else False,
+        )
+        if refreshed_hashtags:
+            existing_entry["hashtags"] = refreshed_hashtags
+    except Exception as e:
+        logger.warning(
+            "Hashtag regeneration failed for job=%s platform=%s (keeping existing hashtags): %s",
+            job_id, target_platform, e,
+        )
     updated_platform_contents = [
         existing_entry if i == target_index else dict(item)
         for i, item in enumerate(existing_items)

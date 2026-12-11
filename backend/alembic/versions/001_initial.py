@@ -18,6 +18,15 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # Alembic creates alembic_version.version_num as VARCHAR(32), but later
+    # revisions in this chain exceed 32 chars (e.g.
+    # '013_add_brand_compositing_to_jobs'). Widen it now so fresh databases
+    # can record those revisions. Existing databases already past 001 are
+    # widened by backend/docker-entrypoint.sh before migrating.
+    op.execute(
+        'ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(64)'
+    )
+
     # Enable pgvector extension
     op.execute('CREATE EXTENSION IF NOT EXISTS vector;')
 

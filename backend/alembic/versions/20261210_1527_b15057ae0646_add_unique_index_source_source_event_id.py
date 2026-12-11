@@ -17,9 +17,15 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Add unique index on (source, source_event_id) for upsert support
-    op.create_index('ix_calendar_events_source_event_id_unique', 'calendar_events', ['source', 'source_event_id'], unique=True)
+    # Add unique index on (source, source_event_id) for upsert support.
+    # IF NOT EXISTS: a37b146bd5da already creates this same index, so a plain
+    # CREATE INDEX fails with DuplicateTableError on any database that runs
+    # the full chain (or was already stamped at a37b146bd5da).
+    op.execute(
+        'CREATE UNIQUE INDEX IF NOT EXISTS ix_calendar_events_source_event_id_unique '
+        'ON calendar_events (source, source_event_id)'
+    )
 
 
 def downgrade() -> None:
-    op.drop_index('ix_calendar_events_source_event_id_unique', table_name='calendar_events')
+    op.execute('DROP INDEX IF EXISTS ix_calendar_events_source_event_id_unique')

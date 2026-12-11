@@ -52,12 +52,12 @@ export function BufferCallbackPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-800">
         <SEO title="Connecting Buffer" description="Completing Buffer authorization." path="/auth/buffer/callback" robots="noindex,nofollow" />
         <div className="text-center">
-          <Loader2 className="h-10 w-10 animate-spin text-primary-600 mx-auto mb-4" />
-          <h2 className="text-lg font-medium text-gray-900">Connecting to Buffer...</h2>
-          <p className="text-sm text-gray-500 mt-1">
+          <Loader2 className="h-10 w-10 animate-spin text-primary-600 dark:text-primary-400 mx-auto mb-4" />
+          <h2 className="text-lg font-medium text-gray-900 dark:text-gray-100">Connecting to Buffer...</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
             Please wait while we authorize your account.
           </p>
         </div>
@@ -67,12 +67,12 @@ export function BufferCallbackPage() {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-800">
         <SEO title="Buffer Connection Failed" description="Buffer authorization failed." path="/auth/buffer/callback" robots="noindex,nofollow" />
         <div className="text-center max-w-md px-4">
           <AlertCircle className="h-10 w-10 text-red-500 mx-auto mb-4" />
-          <h2 className="text-lg font-medium text-gray-900">Connection Failed</h2>
-          <p className="text-sm text-gray-500 mb-6">{error}</p>
+          <h2 className="text-lg font-medium text-gray-900 dark:text-gray-100">Connection Failed</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">{error}</p>
           <button
             onClick={() => navigate('/settings')}
             className="btn-primary"
@@ -86,12 +86,12 @@ export function BufferCallbackPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-800">
       <SEO title="Buffer Connected" description="Buffer account connected successfully." path="/auth/buffer/callback" robots="noindex,nofollow" />
       <div className="text-center max-w-md px-4">
         <CheckCircle className="h-10 w-10 text-green-500 mx-auto mb-4" />
-        <h2 className="text-lg font-medium text-gray-900">Buffer Connected!</h2>
-        <p className="text-sm text-gray-500 mb-6">
+        <h2 className="text-lg font-medium text-gray-900 dark:text-gray-100">Buffer Connected!</h2>
+        <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
           Your Buffer account has been connected. You can now publish posts to your social channels.
         </p>
         <button

@@ -86,14 +86,14 @@ export function RegisterPage() {
                 in minutes
               </span>
             </h2>
-            <p className="mt-4 text-gray-400 text-lg leading-relaxed">
+            <p className="mt-4 text-gray-400 dark:text-gray-500 text-lg leading-relaxed">
               Join teams already using AI to generate and schedule content automatically.
             </p>
           </div>
           <ul className="space-y-4">
             {features.map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center flex-shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-white/10 dark:bg-gray-900/10 flex items-center justify-center flex-shrink-0">
                   <Icon className="h-4 w-4 text-primary-400" />
                 </div>
                 <span className="text-gray-300 text-sm">{text}</span>
@@ -102,28 +102,28 @@ export function RegisterPage() {
           </ul>
         </div>
 
-        <p className="relative text-gray-600 text-xs">© 2026 EVENMORE INFOTECH</p>
+        <p className="relative text-gray-600 dark:text-gray-400 text-xs">© 2026 EVENMORE INFOTECH</p>
       </div>
 
       {/* ── Right form panel ── */}
-      <div className="flex-1 flex items-center justify-center bg-gray-50 px-6 py-12">
+      <div className="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-800 px-6 py-12">
         <div className="w-full max-w-md">
           {/* Mobile logo */}
           <div className="lg:hidden flex items-center gap-2 justify-center mb-8">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-500 to-purple-600 flex items-center justify-center">
               <span className="text-white text-sm font-bold">AG</span>
             </div>
-            <span className="text-gray-900 text-xl font-bold">AI Gen Post</span>
+            <span className="text-gray-900 dark:text-gray-100 text-xl font-bold">AI Gen Post</span>
           </div>
 
           <div className="mb-8">
-            <h1 className="text-2xl font-bold text-gray-900">Create your account</h1>
-            <p className="mt-1.5 text-gray-500 text-sm">Free to get started — no credit card required</p>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Create your account</h1>
+            <p className="mt-1.5 text-gray-500 dark:text-gray-400 text-sm">Free to get started — no credit card required</p>
           </div>
 
           <div className="card p-6 sm:p-8 shadow-sm">
             {error && (
-              <div className="mb-6 flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700">
+              <div className="mb-6 flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/40 border border-red-200 dark:border-red-800 rounded-xl text-red-700 dark:text-red-300">
                 <AlertCircle className="h-5 w-5 flex-shrink-0" />
                 <p className="text-sm">{error}</p>
               </div>
@@ -133,7 +133,7 @@ export function RegisterPage() {
               <div>
                 <label htmlFor="companyName" className="label">Company Name</label>
                 <div className="relative">
-                  <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
                   <input
                     {...register('companyName')}
                     id="companyName"
@@ -145,13 +145,13 @@ export function RegisterPage() {
                     aria-invalid={!!errors.companyName}
                   />
                 </div>
-                {errors.companyName && <p className="mt-1.5 text-xs text-red-600">{errors.companyName.message}</p>}
+                {errors.companyName && <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{errors.companyName.message}</p>}
               </div>
 
               <div>
                 <label htmlFor="email" className="label">Email address</label>
                 <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
                   <input
                     {...register('email')}
                     id="email"
@@ -163,13 +163,13 @@ export function RegisterPage() {
                     aria-invalid={!!errors.email}
                   />
                 </div>
-                {errors.email && <p className="mt-1.5 text-xs text-red-600">{errors.email.message}</p>}
+                {errors.email && <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{errors.email.message}</p>}
               </div>
 
               <div>
                 <label htmlFor="password" className="label">Password</label>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
                   <input
                     {...register('password')}
                     id="password"
@@ -183,19 +183,19 @@ export function RegisterPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                {errors.password && <p className="mt-1.5 text-xs text-red-600">{errors.password.message}</p>}
+                {errors.password && <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{errors.password.message}</p>}
               </div>
 
               <div>
                 <label htmlFor="confirmPassword" className="label">Confirm Password</label>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
                   <input
                     {...register('confirmPassword')}
                     id="confirmPassword"
@@ -207,7 +207,7 @@ export function RegisterPage() {
                     aria-invalid={!!errors.confirmPassword}
                   />
                 </div>
-                {errors.confirmPassword && <p className="mt-1.5 text-xs text-red-600">{errors.confirmPassword.message}</p>}
+                {errors.confirmPassword && <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{errors.confirmPassword.message}</p>}
               </div>
 
               <button
@@ -227,9 +227,9 @@ export function RegisterPage() {
               </button>
             </form>
 
-            <p className="mt-6 text-center text-sm text-gray-500">
+            <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
               Already have an account?{' '}
-              <Link to="/login" className="text-primary-600 hover:text-primary-700 font-medium">
+              <Link to="/login" className="text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium">
                 Sign in
               </Link>
             </p>

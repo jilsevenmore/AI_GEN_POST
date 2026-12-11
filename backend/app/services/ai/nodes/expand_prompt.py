@@ -6,6 +6,7 @@ from langchain_core.messages import SystemMessage, HumanMessage
 from app.services.ai.state import GenerationState, TextBrief, ImageBrief
 from app.services.ai.router import get_model_router
 from app.services.prompt_enhancement import enhance_prompt
+from app.services.source_extractor import strip_calendar_boilerplate
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +16,8 @@ MAX_SOURCE_CONTEXT_CHARS = 12000
 def _prepare_source_context(source_context: str | None, max_chars: int = MAX_SOURCE_CONTEXT_CHARS) -> str:
     if not source_context:
         return ""
-    text = str(source_context).strip()
+    # Drop Google Calendar boilerplate so it never leaks into LLM prompts
+    text = strip_calendar_boilerplate(str(source_context))
     if not text:
         return ""
     if len(text) > max_chars:
@@ -78,6 +80,52 @@ Create a detailed JSON brief with:
 3. composition_guidance: Layout and composition instructions
 4. aspect_ratio: Best aspect ratio for primary platform
 5. reference_roles: If references available, map image_id to role (style/subject/logo)
+
+People & Group Composition Rules (apply these whenever the scene involves people):
+When writing the `prompt` field for any scene involving a team, celebration,
+crowd, group of people, colleagues, employees, staff, family, or friends,
+you MUST follow all of the following rules inside the generated `prompt`:
+a) Limit group size: Keep the foreground to 3-5 clearly visible people.
+   Never depict a dense crowd of 10+ faces; additional people, if any, must
+   stay small, distant, blurred, or out of focus in the background.
+b) Describe each person individually: Explicitly specify distinct attributes
+   for every visible person - varying age (e.g. mid-20s to 40s), gender,
+   ethnicity/skin tone, hairstyle and hair length, facial hair (clean-shaven
+   vs. beard or mustache), eyewear (glasses vs. no glasses), expression, and
+   pose - so the image model does not reuse a single template face.
+c) Anti-cloning directive: Explicitly instruct in the `prompt` that every
+   person must have unique facial features and bone structure, with no
+   duplicated, identical, cloned, or template faces anywhere in the image.
+d) Avoid scene clutter: Keep background text, signs, and props minimal and
+   clean so the image model preserves detail budget for sharp, natural faces.
+These rules apply without needing any real reference photos of the people.
+
+Event, Cultural & Mood Adaptation Rules (apply these whenever generating the `prompt`):
+Always interpret the specific event or occasion - its cultural meaning,
+religious significance, and emotional mood - and adapt the visual treatment
+to it, rather than assembling generic props from the literal words in the title.
+a) Religious, spiritual & cultural observances (including occasions with
+   "Birthday" or "Jayanti" in the name, e.g. Hazarat Ali's Birthday, Guru
+   Nanak Jayanti, Buddha Purnima, Ram Navami, Eid, Diwali, Pongal): Reflect
+   the cultural and spiritual meaning of the observance, not just its literal
+   words. Never depict Western birthday cakes, candles, balloons, or party
+   hats on religious or spiritual observances. Use respectful, authentic
+   motifs instead - warm lanterns, traditional architecture, serene
+   community warmth, cultural attire, florals, or subtle calligraphy-inspired
+   framing.
+b) Solemn, memorial & remembrance days (e.g. Martyrs' Day, Good Friday,
+   Remembrance Day): Match a dignified, calm mood - respectful, composed
+   postures with soft or muted warm lighting and palettes. No confetti,
+   party props, or overly casual thumbs-up or selfie-style poses.
+c) Regional & national holidays (e.g. Independence Day, Republic Day,
+   Onam, Pongal): Anchor flags, attire, props, and architecture to the
+   specific culture and region of the occasion, not generic templates.
+d) Business, product & SaaS posts: Choose a fitting visual format - clean
+   editorial graphic, modern workspace, or product/UI showcase - without
+   forcing festive or party props onto it.
+e) Clean text hierarchy: Limit on-image text to one primary headline plus
+   an optional short date or subline, so the composition breathes and text
+   is never crammed into awkward boxes.
 
 Return ONLY valid JSON matching this schema:
 {{

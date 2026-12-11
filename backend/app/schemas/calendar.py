@@ -4,7 +4,7 @@ from typing import Optional, List, Dict, Any
 from datetime import datetime, date
 from uuid import UUID
 from enum import Enum
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class CalendarSource(str, Enum):
@@ -108,6 +108,27 @@ class CalendarEventResponse(BaseModel):
     metadata_: Dict[str, Any]
     created_at: datetime
     updated_at: datetime
+
+    @field_validator("event_type", mode="before")
+    @classmethod
+    def _coerce_legacy_event_type(cls, value):
+        """Map legacy/unknown stored types onto the API enum.
+
+        Rows synced before the panchang producer was fixed carry
+        event_type='tithi', which is not in CalendarEventType and previously
+        made the whole events list fail validation (500). Coerce known
+        aliases, and fall back to 'reminder' for anything unknown, so one
+        bad row can never break the list endpoint again.
+        """
+        if isinstance(value, CalendarEventType):
+            return value
+        v = str(value)
+        aliases = {"tithi": CalendarEventType.festival}
+        if v in aliases:
+            return aliases[v]
+        if v in {e.value for e in CalendarEventType}:
+            return v
+        return CalendarEventType.reminder
 
     class Config:
         from_attributes = True
