@@ -167,6 +167,63 @@ export function CalendarPage() {
     return sortedEvents.filter((ev) => ev.start_date >= todayStr)
   }, [sortedEvents])
 
+  // Combine same-day, same-occasion events across multiple calendar sources (e.g. Google, Hindi, Gujarati, International)
+  const combinedUpcomingEvents = useMemo(() => {
+    const normalizeOccasionKey = (title: string) =>
+      title
+        .toLowerCase()
+        .replace(/['’`]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/\s+day$/, '')
+
+    const groups = new Map<
+      string,
+      {
+        key: string
+        primary: CalendarEventResponse
+        sources: CalendarSource[]
+        events: CalendarEventResponse[]
+      }
+    >()
+
+    for (const ev of upcomingEvents) {
+      const timeKey = ev.is_all_day || !ev.start_time ? 'all-day' : ev.start_time
+      const occasionKey = normalizeOccasionKey(ev.festival_name || ev.title)
+      const groupKey = `${ev.start_date}::${timeKey}::${occasionKey}`
+
+      const existing = groups.get(groupKey)
+      if (!existing) {
+        groups.set(groupKey, {
+          key: groupKey,
+          primary: ev,
+          sources: [ev.source],
+          events: [ev],
+        })
+      } else {
+        existing.events.push(ev)
+        if (!existing.sources.includes(ev.source)) {
+          existing.sources.push(ev.source)
+        }
+        // Prefer the event with richer metadata (tithi/festival_name) or a more descriptive title
+        const existingScore =
+          (existing.primary.tithi ? 2 : 0) +
+          (existing.primary.festival_name ? 1 : 0) +
+          existing.primary.title.length * 0.01
+        const candidateScore =
+          (ev.tithi ? 2 : 0) +
+          (ev.festival_name ? 1 : 0) +
+          ev.title.length * 0.01
+        if (candidateScore > existingScore) {
+          existing.primary = ev
+        }
+      }
+    }
+
+    return Array.from(groups.values())
+  }, [upcomingEvents])
+
   // Navigation helpers
   const handleNavigate = (dir: -1 | 1) => {
     setSelectedDate((prev) => {
@@ -462,7 +519,7 @@ export function CalendarPage() {
               title="Toggle Upcoming Events panel"
             >
               <CalendarIcon className="h-3.5 w-3.5" />
-              <span>Upcoming ({upcomingEvents.length})</span>
+              <span>Upcoming ({combinedUpcomingEvents.length})</span>
             </button>
           </div>
         </header>
@@ -853,7 +910,7 @@ export function CalendarPage() {
               <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between flex-shrink-0 bg-gray-50/60">
                 <div>
                   <h2 className="text-sm font-semibold text-gray-900">
-                    Upcoming Events ({upcomingEvents.length})
+                    Upcoming Events ({combinedUpcomingEvents.length})
                   </h2>
                   <p className="text-[11px] text-gray-400">
                     Next occasions • Click to view or post
@@ -869,9 +926,9 @@ export function CalendarPage() {
                 </button>
               </div>
 
-              {loading && upcomingEvents.length === 0 ? (
+              {loading && combinedUpcomingEvents.length === 0 ? (
                 <div className="p-6 text-center text-xs text-gray-400">Loading upcoming events...</div>
-              ) : upcomingEvents.length === 0 ? (
+              ) : combinedUpcomingEvents.length === 0 ? (
                 <div className="p-8 text-center flex-1 flex flex-col items-center justify-center">
                   <CalendarIcon className="h-8 w-8 text-gray-300 mb-2" />
                   <p className="text-xs font-medium text-gray-700">No upcoming events</p>
@@ -881,14 +938,16 @@ export function CalendarPage() {
                 </div>
               ) : (
                 <div className="flex-1 overflow-y-auto scrollbar-thin divide-y divide-gray-100">
-                  {upcomingEvents.map((ev) => {
-                    const style = CALENDAR_SOURCE_STYLES[ev.source] || CALENDAR_SOURCE_STYLES.google
+                  {combinedUpcomingEvents.map(({ key, primary: ev, sources, events: groupEvents }) => {
                     const evDate = parseISO(ev.start_date)
                     const todayFlag = isToday(evDate)
+                    const festivalOrTithi =
+                      groupEvents.find((item) => item.festival_name)?.festival_name ||
+                      groupEvents.find((item) => item.tithi)?.tithi
 
                     return (
                       <div
-                        key={ev.id}
+                        key={key}
                         onClick={() => {
                           setSelectedDate(evDate)
                           setOpenEvent(ev)
@@ -913,10 +972,19 @@ export function CalendarPage() {
 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
-                            <span className={clsx('w-2 h-2 rounded-full flex-shrink-0', style.dot)} />
-                            <span className="text-[10px] font-medium text-gray-500 truncate">
-                              {style.label}
-                            </span>
+                            {sources.map((src) => {
+                              const s = CALENDAR_SOURCE_STYLES[src] || CALENDAR_SOURCE_STYLES.google
+                              return (
+                                <span
+                                  key={src}
+                                  className="inline-flex items-center gap-1 text-[10px] font-medium text-gray-500"
+                                  title={s.label}
+                                >
+                                  <span className={clsx('w-2 h-2 rounded-full flex-shrink-0', s.dot)} />
+                                  <span>{sources.length > 1 ? s.label.replace(' Panchang', '').replace(' Calendar', '') : s.label}</span>
+                                </span>
+                              )
+                            })}
                             <span className="text-[10px] text-gray-400">
                               • {ev.is_all_day || !ev.start_time ? 'All day' : formatTimeDisplay(ev.start_time)}
                             </span>
@@ -927,9 +995,10 @@ export function CalendarPage() {
                             )}
                           </div>
                           <h4 className="text-xs font-semibold text-gray-900 truncate">{ev.title}</h4>
-                          {(ev.festival_name || ev.tithi) && (
+                          {festivalOrTithi && (
                             <p className="text-[11px] text-purple-700 truncate mt-0.5">
-                              {ev.festival_name || `Tithi: ${ev.tithi}`}
+                              {groupEvents.find((item) => item.festival_name)?.festival_name ||
+                                `Tithi: ${groupEvents.find((item) => item.tithi)?.tithi}`}
                             </p>
                           )}
                         </div>

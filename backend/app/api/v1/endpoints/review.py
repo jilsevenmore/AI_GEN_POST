@@ -86,7 +86,40 @@ async def regenerate_content(
     regen_count = getattr(job, 'regeneration_count', 0)
     if regen_count >= 3:
         raise HTTPException(status_code=400, detail="Maximum regenerations reached")
-    
+
+    # Optional aspect ratio override for image regeneration.
+    # Validated against the job's target platforms and persisted so that
+    # resume_after_review() regenerates the new image variant(s) in the
+    # requested size(s).
+    if request.regenerate_image and request.aspect_ratios:
+        # Platform compatibility rules (mirrors the image generation node).
+        PLATFORM_ALLOWED_RATIOS: dict[str, set[str]] = {
+            "instagram": {"1:1", "4:5", "1.91:1", "9:16"},
+            "facebook": {"1:1", "4:5", "1.91:1", "9:16"},
+            "linkedin": {"1:1", "4:5", "1.91:1"},
+        }
+        job_platforms = [str(p) for p in (job.platforms or [])]
+        selected_ratios = [getattr(r, "value", str(r)) for r in request.aspect_ratios]
+        for ratio in selected_ratios:
+            for platform in job_platforms:
+                allowed = PLATFORM_ALLOWED_RATIOS.get(
+                    platform, set(PLATFORM_ALLOWED_RATIOS["instagram"])
+                )
+                if ratio not in allowed:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=(
+                            f"Aspect ratio '{ratio}' is not supported for platform '{platform}'. "
+                            f"Allowed: {', '.join(sorted(allowed))}."
+                        ),
+                    )
+        job.aspect_ratios = selected_ratios
+        # Apply the (validated) ratio to every target platform.
+        primary_ratio = selected_ratios[0]
+        job.platform_aspect_ratios = {
+            str(p): primary_ratio for p in job_platforms
+        }
+
     # Update job status
     job.status = JobStatus.regenerating
     job.current_step = "Regenerating with feedback..."
@@ -269,15 +302,20 @@ async def approve_content(
         logger.warning("Approve failed: content not found job_id=%s", job_id)
         raise HTTPException(status_code=404, detail="Content not found")
 
-    # Apply text edits if provided
+    # Apply text edits if provided. Ignore empty values so a client sending
+    # "" for untouched platforms cannot wipe the generated caption.
     if request.edited_text:
         platform_contents = list(content.platform_contents or [])
+        applied_platforms = []
         for pc in platform_contents:
             platform_key = pc.get("platform")
-            if platform_key in request.edited_text:
-                pc["text"] = request.edited_text[platform_key]
+            edited = request.edited_text.get(platform_key) if platform_key else None
+            if edited and edited.strip():
+                pc["text"] = edited
+                pc["character_count"] = len(edited)
+                applied_platforms.append(platform_key)
         content.platform_contents = platform_contents
-        logger.info("Applied edited text on approve job_id=%s platforms=%s", job_id, list(request.edited_text.keys()))
+        logger.info("Applied edited text on approve job_id=%s platforms=%s", job_id, applied_platforms)
 
     # Upload approved image(s) to Cloudinary for public Buffer publishing
     image_variants = [dict(v) for v in (content.image_variants or [])]

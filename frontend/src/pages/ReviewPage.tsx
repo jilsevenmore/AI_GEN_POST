@@ -1,17 +1,19 @@
 import { useParams, useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
-import { useState, useEffect } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { 
   ArrowLeft, CheckCircle, RotateCcw, Image, 
   Loader2, AlertCircle, ChevronDown, ChevronUp,
-  Copy, Hash, Layout, Send, X, Sparkles
+  Copy, Hash, Layout, Send, X, Sparkles,
+  Eye, Pencil, Smartphone, Monitor
 } from 'lucide-react'
 import { useReview, useRegenerate, useRegeneratePlatformText, useApprove, createInitialEditedTexts } from '../hooks/useReview'
-import type { RegenerateRequest, ApproveRequest, Platform, PlatformContent, JobStatus } from '../api/types'
+import type { RegenerateRequest, ApproveRequest, Platform, PlatformContent, JobStatus, ImageAspectRatio } from '../api/types'
 import clsx from 'clsx'
 import { SEO } from '../components/SEO'
 import { useToast } from '../components/Toast'
-import { jobsApi } from '../api/services'
+import { jobsApi, brandApi } from '../api/services'
+import { PlatformPreview } from '../components/PlatformPreview'
 
 const PLATFORM_COLORS: Record<Platform, string> = {
   instagram: 'bg-gradient-to-r from-purple-500 to-pink-500',
@@ -44,12 +46,25 @@ export function ReviewPage() {
   })
   const [showRegenerate, setShowRegenerate] = useState(false)
   const [regenerateFeedback, setRegenerateFeedback] = useState('')
+  const [regenerateAspectRatio, setRegenerateAspectRatio] = useState<ImageAspectRatio>('1:1')
   const [regenPromptPlatform, setRegenPromptPlatform] = useState<Platform | null>(null)
   const [platformFeedbacks, setPlatformFeedbacks] = useState<Partial<Record<Platform, string>>>({})
   const [regeneratingPlatform, setRegeneratingPlatform] = useState<Platform | null>(null)
   
   // Image preview modal state
   const [previewImageId, setPreviewImageId] = useState<string | null>(null)
+
+  // Platform-wise live preview state
+  const [viewMode, setViewMode] = useState<'edit' | 'split' | 'preview'>('edit')
+  const [activePreviewPlatform, setActivePreviewPlatform] = useState<Platform | null>(null)
+  const [previewDevice, setPreviewDevice] = useState<'mobile' | 'desktop'>('mobile')
+
+  const { data: brandResponse } = useQuery({
+    queryKey: ['brand'],
+    queryFn: () => brandApi.get(),
+    retry: false,
+  })
+  const brand = brandResponse?.data
   
   // Handle undefined jobId
   const jobIdString = jobId ?? null
@@ -90,34 +105,98 @@ export function ReviewPage() {
 
   const content = review?.content
 
-  // Initialize selected image and per-platform kept images
+  // Regeneration replaces every image variant with a new id and may rewrite
+  // platform texts. Track the last-synced variant set / backend texts so
+  // selection and edited texts are re-initialized exactly when the backend
+  // content changes — otherwise a stale pre-regeneration image id is sent
+  // to /approve and rejected as "not found in content variants".
+  const syncedVariantIdsRef = useRef<string | null>(null)
+  const syncedTextsRef = useRef<Partial<Record<Platform, string>>>({})
+
+  // Initialize (and re-initialize after regeneration) selected image and
+  // per-platform kept images whenever the variant set changes.
   useEffect(() => {
     if (!content) return
-    if (!selectedImageId) {
-      const initialId = content.primary_image_id || content.image_variants[0]?.id || null
-      if (initialId) setSelectedImageId(initialId)
+    const variantKey = content.image_variants.map((v) => v.id).join('|')
+    if (syncedVariantIdsRef.current === variantKey) return
+    syncedVariantIdsRef.current = variantKey
+    if (content.image_variants.length === 0) return
+    const initialId = content.primary_image_id || content.image_variants[0]?.id || null
+    setSelectedImageId(initialId)
+    const initialMap: Partial<Record<Platform, string>> = {}
+    for (const pc of content.platform_contents) {
+      const match =
+        content.image_variants.find((v) => v.platforms?.includes(pc.platform)) ||
+        content.image_variants.find((v) => v.id === content.primary_image_id) ||
+        content.image_variants[0]
+      if (match) {
+        initialMap[pc.platform] = match.id
+      }
     }
-    if (content.image_variants.length > 0 && Object.keys(platformImageIds).length === 0) {
-      const initialMap: Partial<Record<Platform, string>> = {}
+    setPlatformImageIds(initialMap)
+  }, [content])
+
+  // Initialize edited texts from backend texts; after regeneration, adopt
+  // the new text for platforms whose backend text changed while preserving
+  // the user's in-progress edits on unchanged platforms.
+  useEffect(() => {
+    if (!content) return
+    const prevTexts = syncedTextsRef.current
+    const changed = content.platform_contents.some(
+      (pc) => prevTexts[pc.platform] !== pc.text
+    )
+    if (!changed) return
+    const nextBackendTexts: Partial<Record<Platform, string>> = {}
+    for (const pc of content.platform_contents) {
+      nextBackendTexts[pc.platform] = pc.text
+    }
+    syncedTextsRef.current = nextBackendTexts
+    setEditedTexts((prev) => {
+      const next = createInitialEditedTexts(content.platform_contents)
       for (const pc of content.platform_contents) {
-        const match =
-          content.image_variants.find((v) => v.platforms?.includes(pc.platform)) ||
-          content.image_variants.find((v) => v.id === content.primary_image_id) ||
-          content.image_variants[0]
-        if (match) {
-          initialMap[pc.platform] = match.id
+        if (prevTexts[pc.platform] === pc.text && prev[pc.platform]) {
+          next[pc.platform] = prev[pc.platform]
         }
       }
-      setPlatformImageIds(initialMap)
-    }
-  }, [content, selectedImageId, platformImageIds])
-
-  // Initialize edited texts
-  useEffect(() => {
-    if (content && Object.keys(editedTexts).length === 0) {
-      setEditedTexts(createInitialEditedTexts(content.platform_contents))
-    }
+      return next
+    })
   }, [content])
+
+  // Default preview platform
+  useEffect(() => {
+    if (content && !activePreviewPlatform && content.platform_contents.length > 0) {
+      setActivePreviewPlatform(content.platform_contents[0].platform)
+    }
+  }, [content, activePreviewPlatform])
+
+  // Aspect ratios allowed across all of the job's target platforms.
+  const allRatios: ImageAspectRatio[] = ['1:1', '4:5', '1.91:1', '9:16']
+  const PLATFORM_ALLOWED_RATIOS: Record<Platform, ImageAspectRatio[]> = {
+    instagram: ['1:1', '4:5', '1.91:1', '9:16'],
+    facebook: ['1:1', '4:5', '1.91:1', '9:16'],
+    linkedin: ['1:1', '4:5', '1.91:1'],
+  }
+  const jobPlatforms: Platform[] = job?.platforms || []
+  const allowedRatios: ImageAspectRatio[] = useMemo(
+    () =>
+      allRatios.filter((ratio) =>
+        jobPlatforms.every((p) => PLATFORM_ALLOWED_RATIOS[p].includes(ratio))
+      ),
+    [jobPlatforms]
+  )
+
+  // Initialize the regenerate aspect ratio to the current image's size,
+  // clamped to what the job's platforms support.
+  useEffect(() => {
+    if (!content || content.image_variants.length === 0) return
+    const current =
+      content.image_variants.find((v) => v.id === content.primary_image_id)
+        ?.aspect_ratio || content.image_variants[0].aspect_ratio
+    const next = allowedRatios.includes(current as ImageAspectRatio)
+      ? (current as ImageAspectRatio)
+      : allowedRatios[0]
+    setRegenerateAspectRatio(next)
+  }, [content, allowedRatios])
 
   // Show generation progress while job is running
   if (isGenerating && job) {
@@ -282,16 +361,31 @@ export function ReviewPage() {
   const platformTags = new Set(content.image_variants.flatMap((v) => v.platforms || []))
   const isMultiPlatformImages = content.image_variants.length > 1 && platformTags.size > 1
 
+  // Never approve with an id that is not a current variant (e.g. one left
+  // over from before a regeneration replaced all variant ids).
+  const variantIdSet = new Set(content.image_variants.map((v) => v.id))
+  const validSelectedImageId =
+    selectedImageId && variantIdSet.has(selectedImageId)
+      ? selectedImageId
+      : content.primary_image_id && variantIdSet.has(content.primary_image_id)
+        ? content.primary_image_id
+        : content.image_variants[0]?.id || null
+
   const keptImageIds = isMultiPlatformImages
     ? Array.from(
         new Set(
           content.platform_contents
-            .map((pc) => platformImageIds[pc.platform] || content.image_variants.find((v) => v.platforms?.includes(pc.platform))?.id)
+            .map((pc) => {
+              const assigned = platformImageIds[pc.platform]
+              return assigned && variantIdSet.has(assigned)
+                ? assigned
+                : content.image_variants.find((v) => v.platforms?.includes(pc.platform))?.id
+            })
             .filter((id): id is string => Boolean(id))
         )
       )
-    : selectedImageId
-    ? [selectedImageId]
+    : validSelectedImageId
+    ? [validSelectedImageId]
     : []
 
   const handleApprove = () => {
@@ -300,16 +394,26 @@ export function ReviewPage() {
       return
     }
 
+    // Only send platforms present in this job whose text actually changed
+    // (and is non-empty). Sending '' for untouched/other platforms would
+    // overwrite their generated captions with empty text on the backend.
+    const changedEditedText: Partial<Record<string, string>> = {}
+    for (const pc of content.platform_contents) {
+      const value = editedTexts[pc.platform] || pc.text
+      if (value.trim() && value !== pc.text) {
+        changedEditedText[pc.platform] = value
+      }
+    }
+
     approveMutation.mutate(
       {
-        selected_image_id: selectedImageId || keptImageIds[0] || undefined,
+        selected_image_id: validSelectedImageId || keptImageIds[0] || undefined,
         selected_image_ids: keptImageIds.length > 0 ? keptImageIds : undefined,
         platform_image_ids: isMultiPlatformImages ? platformImageIds : undefined,
-        edited_text: Object.keys(editedTexts).some(
-          (k) => editedTexts[k as Platform] !== content.platform_contents.find((pc) => pc.platform === k)?.text
-        )
-          ? (editedTexts as Record<Platform, string>)
-          : undefined,
+        edited_text:
+          Object.keys(changedEditedText).length > 0
+            ? (changedEditedText as Record<Platform, string>)
+            : undefined,
         auto_publish: false,
       },
       {
@@ -334,6 +438,10 @@ export function ReviewPage() {
       regenerate_text: true,
       regenerate_image: (content.image_variants?.length ?? 0) > 0,
       reference_image_ids: [],
+      aspect_ratios:
+        (content.image_variants?.length ?? 0) > 0
+          ? [regenerateAspectRatio]
+          : undefined,
     })
   }
 
@@ -385,6 +493,65 @@ export function ReviewPage() {
     } catch {
       // clipboard access denied or unavailable
     }
+  }
+
+  const renderPlatformPreviewContent = () => {
+    const targetPlatform = activePreviewPlatform || content.platform_contents[0]?.platform
+    const pc =
+      content.platform_contents.find((item) => item.platform === targetPlatform) ||
+      content.platform_contents[0]
+    if (!pc) return null
+
+    const currentText = editedTexts[pc.platform] || pc.text
+    const platformImgId = isMultiPlatformImages
+      ? platformImageIds[pc.platform] ||
+        content.image_variants.find((v) => v.platforms?.includes(pc.platform))?.id
+      : selectedImageId
+    const platformImg =
+      content.image_variants.find((v) => v.id === platformImgId) || primaryImage
+
+    return (
+      <div className="p-4 sm:p-6 space-y-5 bg-gray-50/60">
+        {/* Platform Selector Tabs */}
+        <nav className="flex flex-wrap gap-2" aria-label="Platform preview tabs">
+          {content.platform_contents.map((item) => {
+            const isActive = targetPlatform === item.platform
+            const currentLen = (editedTexts[item.platform] || item.text).length
+            return (
+              <button
+                key={item.platform}
+                type="button"
+                onClick={() => setActivePreviewPlatform(item.platform)}
+                className={clsx(
+                  'flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium border transition-all',
+                  isActive
+                    ? 'bg-white border-primary-500 text-primary-700 shadow-sm ring-2 ring-primary-500/15'
+                    : 'bg-white/70 border-gray-200 text-gray-600 hover:bg-white hover:text-gray-900'
+                )}
+              >
+                <span className={clsx('w-5 h-5 rounded flex items-center justify-center', PLATFORM_COLORS[item.platform])}>
+                  <PlatformIcon platform={item.platform} className="h-3 w-3 text-white" />
+                </span>
+                <span className="capitalize">{item.platform}</span>
+                <span className="badge badge-gray">{currentLen} chars</span>
+              </button>
+            )
+          })}
+        </nav>
+
+        <PlatformPreview
+          key={pc.platform}
+          platform={pc.platform}
+          text={currentText}
+          hashtags={pc.hashtags}
+          imageUrl={platformImg?.url}
+          imageAspectRatio={platformImg?.aspect_ratio}
+          brandName={brand?.company_name || 'Your Brand'}
+          brandLogoUrl={brand?.logo_url}
+          deviceMode={previewDevice}
+        />
+      </div>
+    )
   }
 
   return (
@@ -457,6 +624,50 @@ export function ReviewPage() {
             className="mt-3 input"
             placeholder="e.g., Make the tone more casual, use brighter colors in the image, add more emojis..."
           />
+          {(content?.image_variants?.length ?? 0) > 0 && (
+            <div className="mt-3">
+              <label className="text-xs font-medium text-gray-600 block mb-1.5 uppercase tracking-wider">
+                Image Size
+              </label>
+              <div className="flex gap-2 flex-wrap">
+                {allRatios.map((ratio) => {
+                  const isAllowed = allowedRatios.includes(ratio)
+                  return (
+                    <button
+                      key={ratio}
+                      type="button"
+                      onClick={() => setRegenerateAspectRatio(ratio)}
+                      disabled={!isAllowed || regenerateMutation.isPending}
+                      className={clsx(
+                        'px-3 py-1.5 rounded border text-xs font-medium transition-all',
+                        regenerateAspectRatio === ratio
+                          ? 'bg-primary-600 border-primary-600 text-white'
+                          : !isAllowed
+                            ? 'border-gray-300 text-gray-400 bg-gray-50 cursor-not-allowed opacity-60'
+                            : 'border-gray-300 text-gray-700 bg-white hover:border-primary-300',
+                        !isAllowed && 'cursor-not-allowed'
+                      )}
+                      title={
+                        !isAllowed
+                          ? `${ratio} not supported by ${jobPlatforms
+                              .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+                              .join(', ')}`
+                          : undefined
+                      }
+                    >
+                      {ratio}
+                    </button>
+                  )
+                })}
+              </div>
+              {regenerateAspectRatio &&
+                !allowedRatios.includes(regenerateAspectRatio) && (
+                <p className="text-xs text-orange-600 mt-1">
+                  Selected size is not supported by all target platforms.
+                </p>
+              )}
+            </div>
+          )}
           <div className="mt-3 flex justify-end gap-2">
             <button
               onClick={() => setShowRegenerate(false)}
@@ -639,30 +850,106 @@ export function ReviewPage() {
             </>
           ) : null}
 
-        {/* Text Panel */}
+        {/* Text & Platform Preview Panel */}
         <div className={clsx('space-y-6', content.image_variants.length > 0 ? 'lg:col-span-2' : 'lg:col-span-3')}>
-          {/* Platform Tabs */}
+          {/* Mode Switcher & Platform Tabs */}
           <div className="card">
-            <div className="border-b border-gray-200">
-              <nav className="flex gap-1 p-1" aria-label="Platform tabs">
-                {content.platform_contents.map((pc) => (
+            <div className="border-b border-gray-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex flex-wrap rounded-lg bg-gray-100 p-1" role="tablist" aria-label="Content view mode">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'edit'}
+                  onClick={() => setViewMode('edit')}
+                  className={clsx(
+                    'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors',
+                    viewMode === 'edit'
+                      ? 'bg-white text-gray-900 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  )}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit Content
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'split'}
+                  onClick={() => {
+                    if (!activePreviewPlatform && content.platform_contents.length > 0) {
+                      setActivePreviewPlatform(content.platform_contents[0].platform)
+                    }
+                    setViewMode('split')
+                  }}
+                  className={clsx(
+                    'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors',
+                    viewMode === 'split'
+                      ? 'bg-white text-gray-900 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  )}
+                >
+                  <Layout className="h-3.5 w-3.5" />
+                  Preview Below
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'preview'}
+                  onClick={() => {
+                    if (!activePreviewPlatform && content.platform_contents.length > 0) {
+                      setActivePreviewPlatform(content.platform_contents[0].platform)
+                    }
+                    setViewMode('preview')
+                  }}
+                  className={clsx(
+                    'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors',
+                    viewMode === 'preview'
+                      ? 'bg-white text-gray-900 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  )}
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Platform Preview
+                </button>
+              </div>
+
+              {(viewMode === 'preview' || viewMode === 'split') && (
+                <div className="inline-flex rounded-lg bg-gray-100 p-1" aria-label="Preview device width">
                   <button
-                    key={pc.platform}
-                    onClick={() => {}}
+                    type="button"
+                    onClick={() => setPreviewDevice('mobile')}
                     className={clsx(
-                      'flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-medium transition-colors',
-                      'bg-gray-100 text-gray-600'
+                      'flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
+                      previewDevice === 'mobile'
+                        ? 'bg-white text-gray-900 shadow-sm'
+                        : 'text-gray-600 hover:text-gray-900'
                     )}
-                    disabled
+                    title="Mobile feed width"
                   >
-                    <PlatformIcon platform={pc.platform} className="h-4 w-4" />
-                    {pc.platform.charAt(0).toUpperCase() + pc.platform.slice(1)}
-                    <span className="badge badge-gray">{pc.character_count} chars</span>
+                    <Smartphone className="h-3.5 w-3.5" />
+                    Mobile
                   </button>
-                ))}
-              </nav>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDevice('desktop')}
+                    className={clsx(
+                      'flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
+                      previewDevice === 'desktop'
+                        ? 'bg-white text-gray-900 shadow-sm'
+                        : 'text-gray-600 hover:text-gray-900'
+                    )}
+                    title="Desktop feed width"
+                  >
+                    <Monitor className="h-3.5 w-3.5" />
+                    Desktop
+                  </button>
+                </div>
+              )}
             </div>
 
+            {viewMode === 'preview' ? (
+              renderPlatformPreviewContent()
+            ) : (
             <div className="p-4 space-y-6">
               {content.platform_contents.map((pc) => {
                 const currentText = editedTexts[pc.platform] || pc.text
@@ -688,7 +975,22 @@ export function ReviewPage() {
                       className="input font-mono text-sm"
                       placeholder={`Generated ${pc.platform} content...`}
                     />
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActivePreviewPlatform(pc.platform)
+                          if (viewMode === 'split') {
+                            document.getElementById('platform-preview-below')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                          } else {
+                            setViewMode('preview')
+                          }
+                        }}
+                        className="btn-ghost text-sm text-gray-700 hover:text-primary-600"
+                      >
+                        <Eye className="h-4 w-4 mr-1" />
+                        Preview
+                      </button>
                       <button
                         type="button"
                         onClick={() =>
@@ -797,6 +1099,7 @@ export function ReviewPage() {
                 </div>
               </div>
             </div>
+            )}
           </div>
 
           {/* Safety Check */}
@@ -809,6 +1112,20 @@ export function ReviewPage() {
               </div>
             </div>
           </div>
+
+          {/* Live Platform Preview Below */}
+          {viewMode === 'split' && (
+            <div id="platform-preview-below" className="card overflow-hidden">
+              <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between bg-white">
+                <div className="flex items-center gap-2">
+                  <Eye className="h-4 w-4 text-primary-600" />
+                  <h3 className="font-semibold text-gray-900 text-sm">Live Platform Preview</h3>
+                </div>
+                <span className="text-xs text-gray-500">Updates as you edit above</span>
+              </div>
+              {renderPlatformPreviewContent()}
+            </div>
+          )}
         </div>
       </div>
 

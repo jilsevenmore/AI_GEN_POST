@@ -183,11 +183,11 @@ class JobCreate(BaseModel):
         description="Whether to composite brand logo onto generated image.",
     )
     include_address: bool = Field(
-        default=True,
+        default=False,
         description="Whether to composite brand address onto generated image.",
     )
     include_company_name: bool = Field(
-        default=False,
+        default=True,
         description="Whether to composite company name onto generated image.",
     )
 
@@ -216,8 +216,8 @@ class JobResponse(IDMixin, TimestampMixin):
     platform_aspect_ratios: Optional[Dict[str, ImageAspectRatio]] = None
     generate_image: bool = False
     include_logo: bool = True
-    include_address: bool = True
-    include_company_name: bool = False
+    include_address: bool = False
+    include_company_name: bool = True
 
     class Config:
         from_attributes = True
@@ -290,6 +290,12 @@ class RegenerateRequest(BaseModel):
     regenerate_text: bool = True
     regenerate_image: bool = True
     reference_image_ids: List[UUID] = Field(default_factory=list)
+    aspect_ratios: Optional[List[ImageAspectRatio]] = Field(
+        default=None,
+        description="Optional aspect ratios to use when regenerating images. "
+        "Each ratio must be compatible with every target platform of the job "
+        "(e.g. 9:16 is not allowed when LinkedIn is a target platform).",
+    )
 
 
 class RegeneratePlatformTextRequest(BaseModel):

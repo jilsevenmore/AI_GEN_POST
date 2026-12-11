@@ -17,8 +17,9 @@ import {
   ArrowRight,
   Users,
   BarChart3,
+  X,
 } from 'lucide-react'
-import { useJobPolling, useJobsList } from '../hooks/useJobs'
+import { useJobPolling, useJobsList, useJobActions } from '../hooks/useJobs'
 import type { JobStatus } from '../api/types'
 import { format, formatDistanceToNow } from 'date-fns'
 import clsx from 'clsx'
@@ -53,6 +54,13 @@ const statusColors: Record<string, string> = {
 
 const ACTIVE_STATUSES: JobStatus[] = [
   'pending', 'expanding_prompt', 'writing_text',
+  'generating_image', 'safety_check', 'adapting', 'regenerating', 'publishing',
+]
+
+// Generation jobs that can be cancelled by the user. Excludes 'publishing',
+// which is handled by the publish queue, not the generation pipeline.
+const CANCELLABLE_STATUSES: JobStatus[] = [
+  'pending', 'expanding_prompt', 'writing_text',
   'generating_image', 'safety_check', 'adapting', 'regenerating',
 ]
 
@@ -71,6 +79,23 @@ export function DashboardPage() {
   const [page, setPage] = useState(1)
   const [jobFilter, setJobFilter] = useState<JobFilter>('all')
   const { jobs, total, isLoading, error, refetch } = useJobsList({ page, page_size: 10 })
+  const { cancelJob } = useJobActions()
+  const [cancellingId, setCancellingId] = useState<string | null>(null)
+
+  const handleCancelJob = async (jobId: string, title: string) => {
+    if (!window.confirm(`Cancel "${title}"? This marks the job as failed and stops it right away.`)) {
+      return
+    }
+    setCancellingId(jobId)
+    try {
+      await cancelJob(jobId)
+      refetch()
+    } catch {
+      refetch()
+    } finally {
+      setCancellingId(null)
+    }
+  }
 
   const activeJob = jobs.find((j) => ACTIVE_STATUSES.includes(j.status))
   const { job: polledJob } = useJobPolling(activeJob?.id || null, !!activeJob)
@@ -104,15 +129,19 @@ export function DashboardPage() {
   const totalPages = Math.ceil(total / 10)
   const firstName = user?.email?.split('@')[0] ?? 'there'
 
-  // Calendar event selected for post generation
-  const [activeCalendarEvent, setActiveCalendarEvent] = useState<{
-    id: string
-    title: string
-    festival_name?: string | null
-    tithi?: string | null
-    start_date: string
-    description?: string | null
-  } | null>(null)
+  const paginationItems = useMemo<(number | 'ellipsis')[]>(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1)
+    }
+    const items: (number | 'ellipsis')[] = [1]
+    const start = Math.max(2, page - 1)
+    const end = Math.min(totalPages - 1, page + 1)
+    if (start > 2) items.push('ellipsis')
+    for (let p = start; p <= end; p++) items.push(p)
+    if (end < totalPages - 1) items.push('ellipsis')
+    items.push(totalPages)
+    return items
+  }, [page, totalPages])
 
   const handleGeneratePostFromCalendar = (event: {
     id: string
@@ -122,7 +151,6 @@ export function DashboardPage() {
     start_date: string
     description?: string | null
   }) => {
-    setActiveCalendarEvent(event)
     const context = [
       `Occasion: ${event.title}`,
       event.festival_name ? `Festival: ${event.festival_name}` : null,
@@ -197,9 +225,9 @@ export function DashboardPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             { label: 'Total Generations', value: total, sub: 'All time', icon: Layers, color: 'text-primary-600', bg: 'bg-primary-50 ring-primary-100' },
-            { label: 'Approved', value: approvedCount, sub: 'Recent batch', icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50 ring-emerald-100' },
-            { label: 'Published', value: publishedCount, sub: 'Live content', icon: TrendingUp, color: 'text-blue-600', bg: 'bg-blue-50 ring-blue-100' },
-            { label: 'Needs Review', value: reviewCount, sub: 'Awaiting action', icon: AlertCircle, color: 'text-amber-600', bg: 'bg-amber-50 ring-amber-100' },
+            { label: 'Approved', value: approvedCount, sub: 'This page', icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50 ring-emerald-100' },
+            { label: 'Published', value: publishedCount, sub: 'This page', icon: TrendingUp, color: 'text-blue-600', bg: 'bg-blue-50 ring-blue-100' },
+            { label: 'Needs Review', value: reviewCount, sub: 'This page', icon: AlertCircle, color: 'text-amber-600', bg: 'bg-amber-50 ring-amber-100' },
           ].map(({ label, value, sub, icon: Icon, color, bg }) => (
             <div key={label} className="card p-5 flex items-center gap-4 hover:border-gray-200 transition-colors">
               <div className={clsx('w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 ring-1', bg)}>
@@ -375,7 +403,11 @@ export function DashboardPage() {
         <div className="px-6 py-5 border-b border-gray-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">Recent Generations</h2>
-            <p className="text-xs text-gray-400 mt-0.5">{total} jobs total</p>
+            <p className="text-xs text-gray-400 mt-0.5">
+              {jobFilter === 'all'
+                ? `${total} jobs total`
+                : `${filteredJobs.length} matching on this page (${total} total)`}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-xl bg-gray-100 p-1">
@@ -495,9 +527,20 @@ export function DashboardPage() {
                         {['approved', 'published', 'failed'].includes(job.status) && (
                           <Link to={`/review/${job.id}`} className="btn-secondary text-xs px-3 py-1.5">View</Link>
                         )}
-                        {isActive && (
+                        {isActive && !CANCELLABLE_STATUSES.includes(job.status) && (
                           <button className="btn-secondary text-xs px-3 py-1.5" disabled>
                             <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                          </button>
+                        )}
+                        {CANCELLABLE_STATUSES.includes(job.status) && (
+                          <button
+                            className="btn-secondary text-xs px-3 py-1.5 hover:bg-red-50 hover:text-red-600 hover:border-red-200"
+                            onClick={() => handleCancelJob(job.id, job.title)}
+                            disabled={cancellingId === job.id}
+                            title="Cancel job"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            {cancellingId === job.id ? 'Cancelling…' : 'Cancel'}
                           </button>
                         )}
                       </div>
@@ -569,9 +612,20 @@ export function DashboardPage() {
                             {['approved', 'published', 'failed'].includes(job.status) && (
                               <Link to={`/review/${job.id}`} className="btn-secondary text-xs px-3 py-1.5">View</Link>
                             )}
-                            {isActive && (
+                            {isActive && !CANCELLABLE_STATUSES.includes(job.status) && (
                               <button className="btn-secondary text-xs px-3 py-1.5" disabled>
                                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                              </button>
+                            )}
+                            {CANCELLABLE_STATUSES.includes(job.status) && (
+                              <button
+                                className="btn-secondary text-xs px-3 py-1.5 hover:bg-red-50 hover:text-red-600 hover:border-red-200"
+                                onClick={() => handleCancelJob(job.id, job.title)}
+                                disabled={cancellingId === job.id}
+                                title="Cancel job"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                                {cancellingId === job.id ? 'Cancelling…' : 'Cancel'}
                               </button>
                             )}
                           </div>
@@ -597,21 +651,27 @@ export function DashboardPage() {
                   >
                     Previous
                   </button>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => setPage(p)}
-                      disabled={page === p}
-                      className={clsx(
-                        'text-xs px-2.5 py-1.5 rounded-lg border transition-colors',
-                        page === p
-                          ? 'bg-primary-600 text-white border-primary-600 font-semibold'
-                          : 'border-gray-200 text-gray-700 hover:bg-gray-50'
-                      )}
-                    >
-                      {p}
-                    </button>
-                  ))}
+                  {paginationItems.map((item, idx) =>
+                    item === 'ellipsis' ? (
+                      <span key={`ellipsis-${idx}`} className="px-2 text-xs text-gray-400">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        onClick={() => setPage(item)}
+                        disabled={page === item}
+                        className={clsx(
+                          'text-xs px-2.5 py-1.5 rounded-lg border transition-colors',
+                          page === item
+                            ? 'bg-primary-600 text-white border-primary-600 font-semibold'
+                            : 'border-gray-200 text-gray-700 hover:bg-gray-50'
+                        )}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
                   <button
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={page === totalPages}
@@ -626,24 +686,6 @@ export function DashboardPage() {
         )}
       </div>
 
-      {/* ── Generate Post Context Banner ── */}
-      {activeCalendarEvent && (
-        <div className="card p-4 border-primary-100 bg-primary-50/70">
-          <div className="flex items-start gap-3">
-            <Sparkles className="h-5 w-5 text-primary-600 mt-0.5" />
-            <div>
-              <p className="text-sm font-medium text-gray-900">Generate post from this occasion:</p>
-              <p className="text-sm text-gray-600 mt-0.5">{activeCalendarEvent.title}</p>
-              {activeCalendarEvent.festival_name && (
-                <p className="text-xs text-primary-700 mt-1">
-                  Festival: {activeCalendarEvent.festival_name}
-                  {activeCalendarEvent.tithi ? ` • Tithi: ${activeCalendarEvent.tithi}` : ''}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

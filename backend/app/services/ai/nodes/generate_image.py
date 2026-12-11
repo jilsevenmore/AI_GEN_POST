@@ -1,15 +1,14 @@
 """Node 3b: Generate image using GPT Image 2.5 Sunburst (runs in parallel with text)."""
 import logging
 import uuid
-import base64
 import time
-import io
 import httpx
+import mimetypes
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from langsmith import traceable
 from app.services.ai.state import GenerationState, ImageVariant, ReferenceImage
 from app.core.config import get_settings
-from app.services.brand_kit import composite_brand_elements
 from app.services.cloudinary_service import upload_image_to_cloudinary
 
 logger = logging.getLogger(__name__)
@@ -151,73 +150,6 @@ async def generate_image_node(state: GenerationState) -> GenerationState:
     return state
 
 
-async def _apply_brand_compositing(
-    image_url: str,
-    brand,
-    aspect_ratio: str,
-    include_logo: bool = True,
-    include_address: bool = True,
-    include_company_name: bool = False,
-) -> str:
-    """
-    Download a generated image, composite brand elements (logo / address /
-    company name) onto it via Pillow, re-upload to Cloudinary, and return the
-    public URL of the composited image.
-
-    Returns the original image_url unchanged if compositing is not possible
-    (download/composite/upload failure) so generation is not blocked.
-    """
-    # Nothing to composite
-    if not brand or not (include_logo or include_address or include_company_name):
-        return image_url
-
-    # 1. Download image bytes from the Sunburst result URL
-    try:
-        if image_url.startswith("data:"):
-            _header, _, b64data = image_url.partition(",")
-            image_bytes = base64.b64decode(b64data)
-        elif image_url.startswith("http"):
-            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-                resp = await client.get(image_url)
-                resp.raise_for_status()
-                image_bytes = resp.content
-        else:
-            # Unsupported scheme (e.g. local path) — skip compositing
-            return image_url
-    except Exception as e:
-        logger.warning(f"Failed to download image for brand compositing: {e}")
-        return image_url
-
-    # 2. Composite brand elements onto the image
-    try:
-        composited_bytes = composite_brand_elements(
-            image_bytes=image_bytes,
-            brand_kit=brand,
-            aspect_ratio=aspect_ratio,
-            include_logo=include_logo,
-            include_address=include_address,
-            include_company_name=include_company_name,
-        )
-    except Exception as e:
-        logger.warning(f"Brand compositing failed: {e}")
-        return image_url
-
-    # 3. Re-upload composited image to Cloudinary for a stable public URL
-    try:
-        b64 = base64.b64encode(composited_bytes).decode("ascii")
-        data_url = f"data:image/png;base64,{b64}"
-        new_url = await upload_image_to_cloudinary(
-            data_url,
-            folder="published",
-            public_id=f"brand_composited_{uuid.uuid4().hex[:12]}",
-            tags=["brand-kit", "composited"],
-        )
-        return new_url
-    except Exception as e:
-        logger.warning(f"Failed to upload composited image to Cloudinary: {e}")
-        return image_url
-
-
 async def _generate_single_image(
     prompt: str,
     aspect_ratio: str,
@@ -234,6 +166,11 @@ async def _generate_single_image(
     # Parse aspect ratio to dimensions
     width, height = _aspect_to_dimensions(aspect_ratio)
     
+    # Resolve the brand logo URL to pass as an image input when requested
+    logo_url = None
+    if include_logo and brand and getattr(brand, "logo_url", None):
+        logo_url = str(brand.logo_url)
+    
     # Build the prompt with brand context and any reference descriptions
     full_prompt = _build_image_prompt(
         prompt,
@@ -241,30 +178,24 @@ async def _generate_single_image(
         brand,
         platforms=platforms,
         reference_images=reference_images,
+        include_logo=include_logo,
+        include_address=include_address,
+        include_company_name=include_company_name,
+        logo_url=logo_url,
     )
     
-    # Call Sunburst API (using OpenAI-compatible endpoint)
+    # Call Sunburst API (using OpenAI-compatible endpoint). Pass the uploaded
+    # logo as an image input so the model blends it naturally into the scene.
     try:
         image_url = await _call_sunburst_api(
             prompt=full_prompt,
             size=f"{width}x{height}",
             reference_images=reference_images,
+            logo_url=logo_url,
         )
     except Exception as e:
         logger.error(f"Sunburst API call failed: {e}")
         raise
-
-    # Composite brand elements (logo / address / company name) onto the generated image
-    if brand:
-        try:
-            image_url = await _apply_brand_compositing(
-                image_url, brand, aspect_ratio,
-                include_logo=include_logo,
-                include_address=include_address,
-                include_company_name=include_company_name,
-            )
-        except Exception as e:
-            logger.warning(f"Brand compositing skipped for variant: {e}")
 
     return ImageVariant(
             id=uuid.uuid4(),
@@ -351,10 +282,10 @@ def _get_aspect_ratios(
 
 
 def _prepare_references(references: List[ReferenceImage]) -> List[dict]:
-    """Prepare reference images for Sunburst API."""
+    """Prepare reference images for Sunburst API (excluding logo, which is composited)."""
     prepared = []
     for ref in references:
-        if ref.role in ["style", "subject", "logo"]:
+        if ref.role in ["style", "subject"]:
             prepared.append({
                 "image_url": ref.url,
                 "role": ref.role,
@@ -368,12 +299,18 @@ async def _call_sunburst_api(
     prompt: str,
     size: str,
     reference_images: List[dict],
+    logo_url: Optional[str] = None,
 ) -> str:
     """
     Call GPT Image 2.5 Sunburst API using OpenAI-compatible endpoint.
     
     Uses the user's detailed enhanced prompt to generate images matching
     their specific description (e.g., "Professional CRM software dashboard...").
+    
+    When `logo_url` is provided, downloads the logo and POSTs it as an image
+    input to the `/images/edits` endpoint so the model blends it naturally into
+    the scene. Falls back to `/images/generations` if the logo cannot be fetched
+    or `/images/edits` is unsupported/errors.
     """
     import httpx
     from app.core.config import get_settings
@@ -388,6 +325,22 @@ async def _call_sunburst_api(
     sunburst_model = settings.SUNBURST_MODEL
     start = time.perf_counter()
     log_llm_call("sunburst", sunburst_model, prompt=prompt)
+
+    # Attempt edits endpoint with logo input when a logo URL is available
+    if logo_url:
+        try:
+            logo_bytes = await _download_logo(logo_url)
+            if logo_bytes:
+                return await _call_sunburst_edits(
+                    client_timeout=120.0,
+                    prompt=prompt,
+                    size=size,
+                    logo_bytes=logo_bytes,
+                    logo_filename=Path(logo_url).name or "logo.png",
+                )
+        except Exception as e:
+            # Fall through to generations endpoint below
+            logger.warning(f"Sunburst edits with logo failed, falling back to generations: {e}")
 
     headers = {
         "Authorization": f"Bearer {settings.SUNBURST_API_KEY}",
@@ -444,6 +397,118 @@ async def _call_sunburst_api(
                 latency_ms=(time.perf_counter() - start) * 1000,
             )
             raise
+
+
+async def _call_sunburst_edits(
+    prompt: str,
+    size: str,
+    logo_bytes: bytes,
+    logo_filename: str = "logo.png",
+    client_timeout: float = 120.0,
+) -> str:
+    """
+    POST the logo as an image input to the Sunburst /images/edits endpoint
+    (multipart form-data with image, prompt, model, size, n=1) so the model
+    blends the provided logo naturally into the generated scene.
+
+    Raises on failure so callers can fall back to /images/generations.
+    """
+    from app.core.config import get_settings
+    from app.core.logging import log_llm_call, log_llm_error, log_llm_response
+
+    settings = get_settings()
+    sunburst_model = settings.SUNBURST_MODEL
+    start = time.perf_counter()
+    log_llm_call("sunburst_edits", sunburst_model, prompt=prompt)
+
+    headers = {
+        "Authorization": f"Bearer {settings.SUNBURST_API_KEY}",
+    }
+
+    files = {
+        "image": (
+            logo_filename,
+            logo_bytes,
+            mimetypes.guess_type(logo_filename)[0] or "image/png",
+        ),
+    }
+    data = {
+        "prompt": prompt,
+        "model": sunburst_model,
+        "size": size,
+        "n": "1",
+    }
+
+    async with httpx.AsyncClient(timeout=client_timeout) as client:
+        try:
+            response = await client.post(
+                f"{settings.SUNBURST_BASE_URL}/images/edits",
+                headers=headers,
+                files=files,
+                data=data,
+            )
+
+            if response.status_code != 200:
+                raise RuntimeError(f"Sunburst edits API error {response.status_code}: {response.text}")
+
+            result = response.json()
+            data_item = result.get("data", [{}])[0]
+            image_url = data_item.get("url")
+
+            if not image_url:
+                b64_json = data_item.get("b64_json")
+                if b64_json:
+                    image_url = _upload_image_to_cloudinary(b64_json)
+                    if not image_url:
+                        image_url = f"data:image/png;base64,{b64_json}"
+                else:
+                    raise RuntimeError("Sunburst edits API returned no image URL or b64_json")
+
+            log_llm_response(
+                "sunburst_edits",
+                sunburst_model,
+                response=f"image_url={image_url}",
+                latency_ms=(time.perf_counter() - start) * 1000,
+            )
+            return image_url
+        except Exception as e:
+            log_llm_error(
+                "sunburst_edits",
+                sunburst_model,
+                e,
+                latency_ms=(time.perf_counter() - start) * 1000,
+            )
+            raise
+
+
+async def _download_logo(logo_url: str) -> Optional[bytes]:
+    """
+    Download logo image bytes from a URL or local path.
+
+    Returns the raw bytes, or None if it cannot be fetched.
+    """
+    try:
+        from pathlib import Path as _Path
+
+        if logo_url.startswith("http"):
+            async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+                resp = await client.get(logo_url)
+                if resp.status_code == 200 and resp.content:
+                    return resp.content
+        elif logo_url.startswith("/api/v1/brand/logo/"):
+            rel = logo_url.removeprefix("/api/v1/brand/logo/")
+            local_path = _Path(__file__).resolve().parents[2] / "uploads" / "logos" / rel
+            if local_path.is_file():
+                return local_path.read_bytes()
+        else:
+            # Local file path
+            p = _Path(logo_url)
+            if p.is_file():
+                return p.read_bytes()
+    except Exception as e:
+        logger.warning(f"Failed to download logo from {logo_url}: {e}")
+
+    return None
 
 
 def _upload_image_to_cloudinary(b64_data: str) -> Optional[str]:
@@ -514,8 +579,17 @@ def _build_image_prompt(
     brand,
     platforms: Optional[List[str]] = None,
     reference_images: Optional[List[dict]] = None,
+    include_logo: bool = True,
+    include_address: bool = True,
+    include_company_name: bool = False,
+    logo_url: Optional[str] = None,
 ) -> str:
-    """Enhance prompt with brand context and technical specs."""
+    """Enhance prompt with brand context and technical specs.
+
+    Brand Kit elements are integrated naturally into the visual composition
+    (typography, signage, badges, footer/banner, or blended logo placement)
+    rather than being stamped as corner overlays.
+    """
     parts = [base_prompt]
     
     if brand.primary_color:
@@ -534,6 +608,34 @@ def _build_image_prompt(
         ]
         if ref_notes:
             parts.append("Reference guidance: " + "; ".join(ref_notes[:3]))
+    
+    # Natural brand integration: weave brand identity into the visual composition.
+    if include_company_name and getattr(brand, "company_name", None):
+        parts.append(
+            f"Naturally integrate the brand/company name '{brand.company_name}' into the visual composition "
+            "(e.g. as typography, signage, a badge, or a cohesive design element) — "
+            "not as a separate overlay box or sticker."
+        )
+    if include_address and getattr(brand, "address", None):
+        parts.append(
+            f"Weave the address '{brand.address}' cleanly into a footer, banner, or design element "
+            "if appropriate for the composition — not as an overlay."
+        )
+    if include_logo and logo_url:
+        parts.append(
+            f"The provided brand logo (image input) should be blended organically into the scene "
+            "(e.g. on signage, packaging, a wall, uniform, or product) — "
+            "not pasted as a sticker or watermark."
+        )
+    elif include_logo and getattr(brand, "company_name", None):
+        parts.append(
+            f"Represent the brand '{brand.company_name}' visually in the scene (e.g. a brand mark, "
+            "signage, or cohesive design element) integrated naturally into the composition."
+        )
+    if getattr(brand, "tagline", None):
+        parts.append(
+            f"Subtle supporting brand messaging: '{brand.tagline}' — include only if it fits the composition naturally."
+        )
     
     parts.append(f"Aspect ratio: {aspect_ratio}")
     parts.append("High quality, professional, sharp details")
