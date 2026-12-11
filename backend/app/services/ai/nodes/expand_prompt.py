@@ -100,6 +100,33 @@ d) Avoid scene clutter: Keep background text, signs, and props minimal and
    clean so the image model preserves detail budget for sharp, natural faces.
 These rules apply without needing any real reference photos of the people.
 
+Event, Cultural & Mood Adaptation Rules (apply these whenever generating the `prompt`):
+Always interpret the specific event or occasion - its cultural meaning,
+religious significance, and emotional mood - and adapt the visual treatment
+to it, rather than assembling generic props from the literal words in the title.
+a) Religious, spiritual & cultural observances (including occasions with
+   "Birthday" or "Jayanti" in the name, e.g. Hazarat Ali's Birthday, Guru
+   Nanak Jayanti, Buddha Purnima, Ram Navami, Eid, Diwali, Pongal): Reflect
+   the cultural and spiritual meaning of the observance, not just its literal
+   words. Never depict Western birthday cakes, candles, balloons, or party
+   hats on religious or spiritual observances. Use respectful, authentic
+   motifs instead - warm lanterns, traditional architecture, serene
+   community warmth, cultural attire, florals, or subtle calligraphy-inspired
+   framing.
+b) Solemn, memorial & remembrance days (e.g. Martyrs' Day, Good Friday,
+   Remembrance Day): Match a dignified, calm mood - respectful, composed
+   postures with soft or muted warm lighting and palettes. No confetti,
+   party props, or overly casual thumbs-up or selfie-style poses.
+c) Regional & national holidays (e.g. Independence Day, Republic Day,
+   Onam, Pongal): Anchor flags, attire, props, and architecture to the
+   specific culture and region of the occasion, not generic templates.
+d) Business, product & SaaS posts: Choose a fitting visual format - clean
+   editorial graphic, modern workspace, or product/UI showcase - without
+   forcing festive or party props onto it.
+e) Clean text hierarchy: Limit on-image text to one primary headline plus
+   an optional short date or subline, so the composition breathes and text
+   is never crammed into awkward boxes.
+
 Return ONLY valid JSON matching this schema:
 {{
   "prompt": "string",

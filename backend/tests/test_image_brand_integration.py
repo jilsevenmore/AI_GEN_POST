@@ -81,6 +81,30 @@ def test_build_image_prompt_includes_address_naturally():
     assert "footer" in prompt.lower() or "banner" in prompt.lower()
 
 
+def test_build_image_prompt_address_is_scene_adaptive_not_cutout():
+    brand = _make_brand()
+    prompt = _build_image_prompt(
+        "A festive celebration scene",
+        "4:5",
+        brand,
+        include_logo=True,
+        include_address=True,
+        include_company_name=True,
+    )
+    lowered = prompt.lower()
+    assert "123 Main St" in prompt
+    assert "footer" in lowered or "banner" in lowered
+    # Scene-adaptive placement, explicitly against pasted-box rendering
+    assert "never rendered as a pasted white cutout box" in lowered
+    assert "rectangular card" in lowered
+    assert "map-pin sticker" in lowered
+    assert "matching typography" in lowered
+    # Critical constraints from the existing brand-integration tests
+    assert "corner" not in lowered
+    assert "clean uncluttered space" not in prompt
+    assert "Do NOT draw" not in prompt
+
+
 def test_build_image_prompt_excludes_address_when_flag_false():
     brand = _make_brand()
     prompt = _build_image_prompt(
@@ -465,6 +489,14 @@ def test_image_brief_prompt_formats_cleanly_and_keeps_json_schema():
     assert "no" in formatted.lower() and "duplicated" in formatted.lower()
     assert "Avoid scene clutter" in formatted
     assert "mid-20s to 40s" in formatted
+
+    # Event, Cultural & Mood Adaptation Rules present in the formatted prompt
+    assert "Event, Cultural & Mood Adaptation Rules" in formatted
+    assert "cultural and spiritual meaning" in formatted
+    assert "Never depict Western birthday cakes" in formatted
+    assert "Hazarat Ali's Birthday" in formatted
+    assert "Martyrs' Day" in formatted
+    assert "Clean text hierarchy" in formatted
 
     # Existing JSON output schema unchanged and still valid JSON after formatting
     schema_text = formatted[formatted.index("\n{\n") + 1:]

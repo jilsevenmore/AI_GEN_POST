@@ -37,6 +37,10 @@ const PLATFORM_OPTIONS: { value: Platform; label: string }[] = [
   { value: 'linkedin', label: 'LinkedIn' },
 ]
 
+// Platforms hidden from the selector for now (kept in PLATFORM_OPTIONS for
+// quick re-enable — just remove the value from this set).
+const HIDDEN_PLATFORM_VALUES = new Set<Platform>(['linkedin'])
+
 const TONE_OPTIONS = [
   'Professional', 'Friendly', 'Casual', 'Authoritative', 'Conversational',
   'Inspirational', 'Educational', 'Humorous', 'Minimalist', 'Bold',
@@ -946,7 +950,7 @@ export function JobFormPage() {
             <div>
               <label className="label">Platforms</label>
               <div className="flex flex-wrap gap-2">
-                {PLATFORM_OPTIONS.filter((platform) => jobType !== 'blog' || platform.value !== 'instagram').map((platform) => (
+                {PLATFORM_OPTIONS.filter((platform) => !HIDDEN_PLATFORM_VALUES.has(platform.value) && (jobType !== 'blog' || platform.value !== 'instagram')).map((platform) => (
                   <button key={platform.value} type="button" onClick={() => handlePlatformToggle(platform.value)}
                     className={clsx('flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 text-sm font-medium transition-all',
                       selectedPlatforms.includes(platform.value) ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 shadow-sm' : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600')} disabled={isSubmitting}>

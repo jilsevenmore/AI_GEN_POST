@@ -662,8 +662,13 @@ def _build_image_prompt(
         )
     if include_address and getattr(brand, "address", None):
         parts.append(
-            f"Weave the address '{brand.address}' cleanly into a footer, banner, or design element "
-            "if appropriate for the composition — not as an overlay."
+            f"Include the address '{brand.address}' exactly once, in a single placement that fits the scene and its mood — "
+            "for example clean matching typography (optionally with a small location pin integrated into the text) "
+            "set directly on the background or in a footer/banner, subtly printed on an invitation card, or carved/lettered "
+            "onto a venue sign — matching the scene's palette, lighting, and font style, never rendered as a pasted white "
+            "cutout box, rectangular card, or floating map-pin sticker. "
+            "Never repeat the address in multiple places: choose ONE placement only and do not put it both in a footer "
+            "and on signage, lettering, or objects."
         )
     if include_logo and logo_url:
         parts.append(
