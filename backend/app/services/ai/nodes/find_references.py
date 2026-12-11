@@ -78,17 +78,8 @@ async def find_references_node(state: GenerationState, db: AsyncSession) -> Gene
                         role="style",
                     ))
     
-    # 3. Add logo as reference if brand has one
-    if state.brand_kit.logo_url and len(references) < 4:
-        # Create a pseudo-reference for the logo
-        logo_ref = ReferenceImage(
-            id=UUID("00000000-0000-0000-0000-000000000001"),  # Special ID for logo
-            url=state.brand_kit.logo_url,
-            prompt="Company logo",
-            tags=["logo", "brand"],
-            role="logo",
-        )
-        references.append(logo_ref)
+    # Note: Do NOT pass brand logo as a generation reference image — the real logo
+    # is composited deterministically onto the generated image after generation.
     
     # Limit to max 4 references (Sunburst limit, but we use fewer for quality)
     state.reference_images = references[:4]

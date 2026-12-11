@@ -200,6 +200,7 @@ export interface RegenerateRequest {
   regenerate_text: boolean
   regenerate_image: boolean
   reference_image_ids: UUID[]
+  aspect_ratios?: ImageAspectRatio[]
 }
 
 export interface RegeneratePlatformTextRequest {

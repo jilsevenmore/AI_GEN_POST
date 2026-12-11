@@ -3,7 +3,6 @@ import { useAuth } from '../hooks/useAuth'
 import { 
   LayoutDashboard, 
   PlusCircle, 
-  FileText,
   Image, 
   Palette, 
   Settings, 
@@ -15,16 +14,16 @@ import {
   Users,
   BarChart3,
   Calendar,
+  type LucideIcon,
 } from 'lucide-react'
 import { useState } from 'react'
 import clsx from 'clsx'
 import { ToastProvider } from './Toast'
 
-const navigation = [
+const navigation: { name: string; href: string; icon: LucideIcon; matchPrefix?: string }[] = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Calendar', href: '/calendar', icon: Calendar },
-  { name: 'Create Post', href: '/create/post', icon: PlusCircle },
-  { name: 'Write Blog', href: '/create/blog', icon: FileText },
+  { name: 'Create Content', href: '/create/post', icon: PlusCircle, matchPrefix: '/create' },
   { name: 'Image Library', href: '/library', icon: Image },
   { name: 'Brand Kit', href: '/brand', icon: Palette },
   { name: 'CRM', href: '/crm', icon: Users },
@@ -91,32 +90,41 @@ export function Layout() {
 
           {/* Nav links */}
           <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto scrollbar-thin" aria-label="Navigation">
-            {navigation.map((item) => (
+            {navigation.map((item) => {
+              const isPrefixActive = item.matchPrefix ? location.pathname.startsWith(item.matchPrefix) : false
+              return (
               <NavLink
                 key={item.name}
                 to={item.href}
-                className={({ isActive }) => clsx(
-                  'flex items-center gap-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 group',
-                  isActive
-                    ? 'bg-white/15 text-white pl-[10px] border-l-2 border-primary-400'
-                    : 'text-gray-400 hover:bg-white/8 hover:text-white px-3'
-                )}
+                className={({ isActive }) => {
+                  const active = isActive || isPrefixActive
+                  return clsx(
+                    'flex items-center gap-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 group',
+                    active
+                      ? 'bg-white/15 text-white pl-[10px] border-l-2 border-primary-400'
+                      : 'text-gray-400 hover:bg-white/8 hover:text-white px-3'
+                  )
+                }}
                 onClick={() => setSidebarOpen(false)}
               >
-                {({ isActive }) => (
+                {({ isActive }) => {
+                  const active = isActive || isPrefixActive
+                  return (
                   <>
                     <div className={clsx(
                       'w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0 transition-colors',
-                      isActive ? 'bg-primary-500/30 text-primary-300' : 'text-gray-400 group-hover:text-white'
+                      active ? 'bg-primary-500/30 text-primary-300' : 'text-gray-400 group-hover:text-white'
                     )}>
-                      <item.icon className="h-4 w-4" aria-hidden="true" />
+                      <item.icon className="h-4 w-4" aria-hidden={true} />
                     </div>
                     <span>{item.name}</span>
-                    {isActive && <div className="ml-auto w-1.5 h-1.5 rounded-full bg-primary-400 mr-1" />}
+                    {active && <div className="ml-auto w-1.5 h-1.5 rounded-full bg-primary-400 mr-1" />}
                   </>
-                )}
+                  )
+                }}
               </NavLink>
-            ))}
+              )
+            })}
           </nav>
 
           {/* User card */}

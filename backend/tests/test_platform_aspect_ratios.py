@@ -1,4 +1,5 @@
 import pytest
+from typing import Optional
 from uuid import uuid4
 from app.models.content import Content
 from app.schemas.common import JobCreate, JobType, Platform, ImageAspectRatio
@@ -116,8 +117,8 @@ def test_resolve_aspect_ratio_plan_single_platform_multi_ratios():
 async def test_generate_image_node_generates_per_platform_variants(monkeypatch):
     calls = []
 
-    async def fake_sunburst(prompt: str, size: str, reference_images: list) -> str:
-        calls.append((prompt, size))
+    async def fake_sunburst(prompt: str, size: str, reference_images: list, logo_url: Optional[str] = None) -> str:
+        calls.append((prompt, size, logo_url))
         return f"https://example.com/{size}.png"
 
     monkeypatch.setattr(
@@ -152,7 +153,7 @@ async def test_generate_image_node_generates_per_platform_variants(monkeypatch):
     assert li_variant.platforms == ["linkedin"]
     assert (li_variant.width, li_variant.height) == (1200, 624)
 
-    assert [size for _, size in calls] == ["1008x1792", "1200x624"]
+    assert [size for _, size, _ in calls] == ["1008x1792", "1200x624"]
 
 
 def test_publisher_select_best_image_prefers_platform_tagged_variant():
@@ -358,3 +359,70 @@ async def test_approve_content_keeps_all_platform_images(monkeypatch):
     )
     assert publisher._select_best_image(content_obj, "instagram") == by_id[str(ig_id)].url
     assert publisher._select_best_image(content_obj, "facebook") == by_id[str(fb_id)].url
+
+
+@pytest.mark.asyncio
+async def test_approve_ignores_empty_edited_text(monkeypatch):
+    """Regression: the review page once sent edited_text={"instagram": "", ...}
+    for untouched platforms, which must not wipe the generated caption.
+    Also covers approving the *current* (post-regeneration) variant id."""
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, MagicMock
+    from app.api.v1.endpoints.review import approve_content
+    from app.schemas.common import ApproveRequest
+
+    job_id = uuid4()
+    company_id = uuid4()
+    img_id = uuid4()
+    now = datetime.now(timezone.utc)
+
+    job = SimpleNamespace(
+        id=job_id, company_id=company_id, platforms=["instagram"],
+        status="awaiting_review", current_step="Ready for review", updated_at=now,
+    )
+    content = SimpleNamespace(
+        id=uuid4(), job_id=job_id, company_id=company_id, type="social_post",
+        title="Test Post", long_text="Body",
+        platform_contents=[
+            {"platform": "instagram", "text": "IG caption", "hashtags": [], "character_count": 10},
+        ],
+        image_variants=[
+            {
+                "id": str(img_id), "url": "https://temp.example/ig.png",
+                "aspect_ratio": "9:16", "width": 1008, "height": 1792,
+                "is_primary": True, "prompt_used": "prompt",
+                "reference_image_ids": [], "platforms": ["instagram"],
+            },
+        ],
+        primary_image_id=img_id, safety_check_passed=True, safety_flags=[],
+        created_at=now, updated_at=now,
+    )
+
+    job_result = MagicMock()
+    job_result.scalar_one_or_none.return_value = job
+    content_result = MagicMock()
+    content_result.scalar_one_or_none.return_value = content
+
+    db = AsyncMock()
+    db.execute.side_effect = [job_result, content_result]
+
+    async def fake_upload(source_url, folder, public_id, tags):
+        return f"https://res.cloudinary.com/demo/image/upload/{public_id}.png"
+
+    monkeypatch.setattr("app.api.v1.endpoints.review.upload_image_to_cloudinary", fake_upload)
+
+    req = ApproveRequest(
+        selected_image_id=img_id,
+        selected_image_ids=[img_id],
+        edited_text={Platform.instagram: "", Platform.facebook: "", Platform.linkedin: ""},
+        auto_publish=False,
+    )
+
+    res = await approve_content(
+        job_id=job_id, request=req,
+        current_company=SimpleNamespace(id=company_id), db=db,
+    )
+
+    assert res.platform_contents[0].text == "IG caption"
+    assert str(res.primary_image_id) == str(img_id)

@@ -25,8 +25,8 @@ const jobSchema = z.object({
   aspect_ratios: z.array(z.enum(['1:1', '4:5', '1.91:1', '9:16'])).default([]),
   generate_image: z.boolean().default(false),
   include_logo: z.boolean().default(true),
-  include_address: z.boolean().default(true),
-  include_company_name: z.boolean().default(false),
+  include_address: z.boolean().default(false),
+  include_company_name: z.boolean().default(true),
 })
 
 type JobForm = z.infer<typeof jobSchema>
@@ -262,6 +262,9 @@ export function JobFormPage() {
       use_references: false,
       tone: 'Professional',
       generate_image: false,
+      include_logo: true,
+      include_address: false,
+      include_company_name: true,
     },
   })
 
@@ -302,10 +305,20 @@ export function JobFormPage() {
   const [platformAspectRatios, setPlatformAspectRatios] = useState<Partial<Record<Platform, ImageAspectRatio>>>({})
   const allowedAspectRatios = getAllowedAspectRatios(selectedPlatforms || [])
 
-  // Brand kit options for image compositing
-  const [includeLogo, setIncludeLogo] = useState(true)
-  const [includeAddress, setIncludeAddress] = useState(true)
-  const [includeCompanyName, setIncludeCompanyName] = useState(false)
+  // Smart context-aware default for Include Address (auto-enabled for launch/event/location posts)
+  const watchedTitle = watch('title') || ''
+  const watchedTopic = watch('topic') || ''
+  const [addressManuallyToggled, setAddressManuallyToggled] = useState(false)
+
+  useEffect(() => {
+    if (addressManuallyToggled) return
+    const combined = `${watchedTitle} ${watchedTopic}`.trim()
+    if (!combined) return
+    const needsAddress = /\b(launch|event|opening|grand opening|visit|office|store|showroom|branch|venue|meetup|workshop|seminar|conference|exhibition|expo|walk-in|address|location|invite|invitation|inauguration)\b/i.test(
+      combined
+    )
+    setValue('include_address', needsAddress)
+  }, [watchedTitle, watchedTopic, addressManuallyToggled, setValue])
 
   useEffect(() => {
     const activePlatforms = selectedPlatforms || []
@@ -569,9 +582,9 @@ export function JobFormPage() {
       aspect_ratios: isMultiPlatform ? [] : selectedAspectRatios,
       platform_aspect_ratios: resolvedPlatformRatios,
       generate_image: data.generate_image,
-      include_logo: includeLogo,
-      include_address: includeAddress,
-      include_company_name: includeCompanyName,
+      include_logo: data.include_logo,
+      include_address: data.include_address,
+      include_company_name: data.include_company_name,
     }
 
     try {
@@ -597,19 +610,50 @@ export function JobFormPage() {
   return (
     <>
       <div className="w-full space-y-6 pb-12">
-        <div className="flex items-center gap-4">
-          <button onClick={() => navigate('/dashboard')} className="btn-ghost p-2" aria-label="Go back">
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
-              {jobType === 'blog' ? 'Write Blog Post' : 'Create Social Post'}
-            </h1>
-            <p className="text-sm text-gray-500">
-              {jobType === 'blog'
-                ? 'Generate a comprehensive blog article with matching AI visuals'
-                : 'Generate tailored posts for Instagram, Facebook & LinkedIn'}
-            </p>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <button onClick={() => navigate('/dashboard')} className="btn-ghost p-2" aria-label="Go back">
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
+                {jobType === 'blog' ? 'Write Blog Post' : 'Create Social Post'}
+              </h1>
+              <p className="text-sm text-gray-500">
+                {jobType === 'blog'
+                  ? 'Generate a comprehensive blog article with matching AI visuals'
+                  : 'Generate tailored posts for Instagram, Facebook & LinkedIn'}
+              </p>
+            </div>
+          </div>
+
+          <div className="inline-flex rounded-xl bg-gray-100 p-1 self-start sm:self-auto" role="tablist" aria-label="Content type">
+            {(
+              [
+                { value: 'post', label: 'Social Post' },
+                { value: 'blog', label: 'Blog Post' },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="tab"
+                aria-selected={jobType === option.value}
+                onClick={() => {
+                  if (jobType !== option.value) {
+                    navigate(`/create/${option.value}`, { replace: true, state: location.state })
+                  }
+                }}
+                className={clsx(
+                  'px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all',
+                  jobType === option.value
+                    ? 'bg-white text-gray-900 shadow-sm'
+                    : 'text-gray-500 hover:text-gray-800'
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -1047,7 +1091,9 @@ export function JobFormPage() {
                 </div>
                 <div className="flex items-center gap-3">
                   <input
-                    {...register('include_address')}
+                    {...register('include_address', {
+                      onChange: () => setAddressManuallyToggled(true),
+                    })}
                     id="include_address"
                     type="checkbox"
                     className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled={isSubmitting}
@@ -1069,7 +1115,9 @@ export function JobFormPage() {
                 </label>
                 <p className="text-xs text-gray-500">Add company name to top-left corner</p>
               </div>
-              <p className="mt-1 text-xs text-gray-500">Brand elements are composited onto generated images.</p>
+              <p className="mt-1 text-xs text-gray-500">
+                Brand elements are composited onto generated images. Logo &amp; company name are enabled by default; address is auto-enabled for launch/event posts.
+              </p>
             </div>
 
             {jobType !== 'blog' && (
