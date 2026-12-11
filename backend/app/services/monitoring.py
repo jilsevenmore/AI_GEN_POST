@@ -3,7 +3,7 @@ import time
 import logging
 import asyncio
 from contextlib import asynccontextmanager
-from typing import Dict, Any, Optional, Callable
+from typing import Dict, Any, List, Optional, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from functools import wraps

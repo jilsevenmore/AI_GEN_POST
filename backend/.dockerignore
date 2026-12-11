@@ -1,0 +1,12 @@
+.env
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+logs/
+*.log
+.mypy_cache/
+.ruff_cache/
+vs_buildtools.exe
+recreate_db.py
+run_server.bat

@@ -1,5 +1,7 @@
 """Runbooks for operational incidents."""
 
+from typing import List
+
 RUNBOOKS = {
     "expired_keys": {
         "title": "Expired API Keys / OAuth Tokens",

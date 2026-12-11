@@ -1,39 +1,21 @@
-version: '3.8'
+# Legacy DB-only entry point.
+#
+# The canonical Compose project now lives at the repository root
+# (../docker-compose.yml) and runs the entire stack. This file forwards to
+# it, but puts backend/frontend behind the "app" profile so that
+# `docker compose -f infra/docker-compose.yml up -d` still starts only
+# PostgreSQL + Redis, exactly as before.
+#
+#   docker compose -f infra/docker-compose.yml up -d            # DB + Redis only
+#   docker compose -f infra/docker-compose.yml --profile app up -d
+#                                                               # full stack
+
+include:
+  - path: ../docker-compose.yml
+    project_directory: ..
 
 services:
-  postgres:
-    image: pgvector/pgvector:pg16
-    container_name: ai_gen_postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ai_gen_post
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-    ports:
-      - "5433:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d ai_gen_post"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
-  redis:
-    image: redis:7-alpine
-    container_name: ai_gen_redis
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-
-volumes:
-  postgres_data:
-  redis_data:
+  backend:
+    profiles: ["app"]
+  frontend:
+    profiles: ["app"]
