@@ -1,12 +1,19 @@
 """Node 1: Expand user prompt into detailed text and image briefs."""
 import json
 import logging
+from decimal import Decimal
 from typing import Dict, Any
+from uuid import UUID
+from fastapi import HTTPException, status
 from langchain_core.messages import SystemMessage, HumanMessage
 from app.services.ai.state import GenerationState, TextBrief, ImageBrief
 from app.services.ai.router import get_model_router
 from app.services.prompt_enhancement import enhance_prompt
 from app.services.source_extractor import strip_calendar_boilerplate
+from app.db.session import AsyncSessionLocal
+from app.models.quota import Quota
+from app.core.config import get_settings
+from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +36,156 @@ def _prepare_source_context(source_context: str | None, max_chars: int = MAX_SOU
         f"{text}\n"
         "</source_document>"
     )
+
+def _is_minimal_input(topic: str | None, image_description: str | None) -> bool:
+    """Detect if user provided minimal/vague input that needs safe auto-expansion.
+
+    Non-technical users often type just "Christmas" or "launch party" with no
+    image description. We auto-expand only in these cases so detailed input is
+    never altered.
+    """
+    topic = (topic or "").strip()
+    image_description = (image_description or "").strip()
+
+    if len(topic) < 3:
+        return True
+
+    # Short topic (1-4 words) with little or no image description
+    if len(topic.split()) <= 4 and len(image_description) < 30:
+        return True
+
+    return False
+
+
+# --- People-decision helpers (only for minimal/vague user input) ----------
+
+EVENT_PEOPLE_CLASSIFIER_PROMPT = """You are a brand visual strategist for a B2B SaaS company (CRM / HRMS / ERP platform).
+
+Event / topic: "{topic}"
+Brand: {company_name}
+
+Question: Does this occasion typically require PEOPLE in a professional brand image?
+
+Rules:
+- Corporate greetings, festival offers, product announcements, brand awareness → NO people (branding / decor only)
+- Team celebrations, staff parties, award ceremonies, "our people" stories, culture posts → YES people
+- If ambiguous, default to NO people for brand safety
+
+Reply with exactly one word: YES or NO"""
+
+
+PEOPLE_KEYWORDS = {"team", "staff", "employees", "colleagues", "people", "group", "family", "friends", "crew"}
+NO_PEOPLE_KEYWORDS = {"offer", "sale", "discount", "product", "launch", "greeting", "wish", "announcement", "branding"}
+
+
+def _quick_people_decision(topic: str) -> bool | None:
+    """Rule-based fast path for obvious cases. Returns None when AI should decide."""
+    t = (topic or "").lower()
+    if any(k in t for k in PEOPLE_KEYWORDS):
+        return True
+    if any(k in t for k in NO_PEOPLE_KEYWORDS):
+        return False
+    return None
+
+
+async def _classify_event_people_need(topic: str, brand) -> bool:
+    """Let the AI decide if this event needs people in the image.
+
+    Falls back to NO people on any error (brand-safe default).
+    """
+    try:
+        router = get_model_router()
+        messages = [
+            SystemMessage(
+                content=EVENT_PEOPLE_CLASSIFIER_PROMPT.format(
+                    topic=topic,
+                    company_name=getattr(brand, "company_name", "Evenmore") or "Evenmore",
+                )
+            ),
+            HumanMessage(content="Should this image include people?"),
+        ]
+        result = await router.ainvoke(messages, require_json=False)
+        answer = (result.generations[0].text or "").strip().upper()
+        return answer.startswith("Y")
+    except Exception as e:
+        logger.warning("People classification failed, defaulting to no people: %s", e)
+        return False
+
+
+def _build_safe_image_description(topic: str, brand, include_people: bool = False) -> str:
+    """Build a safe, complete image description for minimal user input.
+
+    Ensures non-technical users get usable results even when they only type
+    something like 'launch party'. Includes brand context. Controls whether
+    people appear based on the AI classifier decision.
+    """
+    parts = [f"Professional corporate image about {topic}"]
+
+    if brand.company_name:
+        parts.append(f"featuring {brand.company_name} branding")
+
+    if brand.primary_color:
+        parts.append(f"primary brand color {brand.primary_color}")
+    if brand.secondary_color:
+        parts.append(f"secondary brand color {brand.secondary_color}")
+
+    if include_people:
+        parts.append(
+            "includes diverse professional people in a corporate setting, "
+            "natural expressions, business attire"
+        )
+    else:
+        parts.extend(
+            ["NO people, NO humans, NO faces, NO crowd, NO attendees"]
+        )
+
+    parts.extend(
+        [
+            "clean modern corporate setting",
+            "photorealistic",
+            "high quality",
+            "minimalist composition",
+            "professional event photography style",
+            "empty space for text overlay",
+        ]
+    )
+
+    if brand.logo_url:
+        parts.append(f"with {brand.company_name} logo on wall")
+
+    return ", ".join(parts)
+
+
+async def _check_image_quota(company_id: UUID) -> None:
+    """Pre-check daily image spending cap before any image-related work.
+
+    Raises HTTP 402 if the company has already reached its daily cap.
+    Safe default: creates a default quota row if none exists.
+    """
+    settings = get_settings()
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(
+            select(Quota).where(Quota.company_id == company_id)
+        )
+        quota = result.scalar_one_or_none()
+        if not quota:
+            quota = Quota(company_id=company_id)
+            db.add(quota)
+            await db.commit()
+            await db.refresh(quota)
+
+        cap = float(quota.daily_spend_cap_usd or settings.DAILY_SPEND_CAP_USD)
+        spent = float(quota.daily_spend_usd or 0)
+
+        if spent >= cap:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=(
+                    f"Daily AI image spending limit (${cap}) reached. "
+                    f"Used: ${spent:.2f}. Upgrade or try again tomorrow."
+                ),
+            )
+
 
 TEXT_BRIEF_PROMPT = """You are an expert content strategist. Expand the user's brief into a detailed text generation brief.
 
@@ -142,6 +299,11 @@ async def expand_prompt_node(state: GenerationState) -> GenerationState:
     job = state.job_input
     brand = state.brand_kit
 
+    # Quota pre-check: block image generation if daily spend cap is reached.
+    # This runs before any LLM/image work so we don't burn credits.
+    if job.generate_image:
+        await _check_image_quota(job.company_id)
+
     # Prompt enhancement: Ollama/HF/OpenAI fallback chain
     enhanced_topic = job.topic
     enhanced_image_description = job.image_description or "Create a relevant, engaging image"
@@ -161,6 +323,30 @@ async def expand_prompt_node(state: GenerationState) -> GenerationState:
     except Exception as e:
         logger.warning("Image prompt enhancement failed: %s", e)
 
+    # Auto-expand minimal/vague input so non-technical users get usable results
+    # without needing to write detailed prompts. Overrides only when input is
+    # short; detailed user input is left completely untouched.
+    if _is_minimal_input(job.topic, job.image_description):
+        # Rule-based fast path for obvious cases; otherwise ask the AI classifier
+        quick = _quick_people_decision(job.topic)
+        if quick is not None:
+            include_people = quick
+            logger.info(
+                "Rule-based people decision for topic '%s': include_people=%s",
+                job.topic,
+                include_people,
+            )
+        else:
+            include_people = await _classify_event_people_need(job.topic, brand)
+            logger.info(
+                "AI people classification for topic '%s': include_people=%s",
+                job.topic,
+                include_people,
+            )
+        enhanced_image_description = _build_safe_image_description(
+            job.topic, brand, include_people=include_people
+        )
+
     # Prepare context
     context = {
         "type": job.type,
@@ -176,6 +362,7 @@ async def expand_prompt_node(state: GenerationState) -> GenerationState:
         "image_description": enhanced_image_description,
         "primary_color": brand.primary_color or "#2563EB",
         "secondary_color": brand.secondary_color or "#7C3AED",
+        "logo_url": brand.logo_url or None,
     }
     
     router = get_model_router()

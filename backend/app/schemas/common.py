@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field
 from typing import Optional, List, Literal, Dict, Any
 from datetime import datetime
 from uuid import UUID, uuid4
@@ -117,7 +117,7 @@ class BrandKitBase(BaseModel):
     company_name: str
     tagline: Optional[str] = None
     address: Optional[str] = None
-    logo_url: Optional[HttpUrl] = None
+    logo_url: Optional[str] = None
     primary_color: Optional[str] = Field(None, pattern="^#[0-9A-Fa-f]{6}$")
     secondary_color: Optional[str] = Field(None, pattern="^#[0-9A-Fa-f]{6}$")
     tone: Optional[str] = None  # e.g., "professional", "friendly", "witty"
@@ -190,6 +190,12 @@ class JobCreate(BaseModel):
         default=True,
         description="Whether to composite company name onto generated image.",
     )
+    meta_title: Optional[str] = Field(
+        None, max_length=60, description="SEO meta title (50-60 chars)"
+    )
+    meta_description: Optional[str] = Field(
+        None, max_length=160, description="SEO meta description (150-160 chars)"
+    )
 
 
 class JobResponse(IDMixin, TimestampMixin):
@@ -218,6 +224,8 @@ class JobResponse(IDMixin, TimestampMixin):
     include_logo: bool = True
     include_address: bool = False
     include_company_name: bool = True
+    meta_title: Optional[str] = None
+    meta_description: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -263,6 +271,8 @@ class ContentResponse(IDMixin, TimestampMixin):
     primary_image_id: Optional[UUID] = None
     safety_check_passed: bool
     safety_flags: List[str] = Field(default_factory=list)
+    meta_title: Optional[str] = None
+    meta_description: Optional[str] = None
 
     class Config:
         from_attributes = True
