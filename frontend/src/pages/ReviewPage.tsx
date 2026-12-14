@@ -602,6 +602,40 @@ export function ReviewPage() {
         </div>
       </div>
 
+      {/* SEO Meta Elements */}
+      {(content.meta_title || content.meta_description) && (
+        <div className="card p-4 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800">
+          <h3 className="font-semibold text-primary-800 dark:text-primary-200 flex items-center gap-2 mb-3">
+            <Sparkles className="h-5 w-5" />
+            SEO Meta Elements
+          </h3>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wider block mb-1">
+                Meta Title
+              </label>
+              <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded p-3 text-sm text-gray-900 dark:text-gray-100">
+                {content.meta_title || '—'}
+              </div>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                {(content.meta_title?.length || 0)}/60 characters
+              </p>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wider block mb-1">
+                Meta Description
+              </label>
+              <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded p-3 text-sm text-gray-900 dark:text-gray-100">
+                {content.meta_description || '—'}
+              </div>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                {(content.meta_description?.length || 0)}/160 characters
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Regenerate Panel */}
       {showRegenerate && (
         <div className="card p-4 bg-yellow-50 dark:bg-yellow-900/40 border-yellow-200 dark:border-yellow-800 animate-slide-down">

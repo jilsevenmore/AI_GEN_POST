@@ -311,6 +311,12 @@ export function JobFormPage() {
   const [kwGenPrompt, setKwGenPrompt] = useState('')
   const [kwGenerating, setKwGenerating] = useState(false)
 
+  // SEO Meta Elements state
+  const [metaTitle, setMetaTitle] = useState('')
+  const [metaDescription, setMetaDescription] = useState('')
+  const [metaVariations, setMetaVariations] = useState<{ meta_title: string; meta_description: string }[]>([])
+  const [showMetaSelector, setShowMetaSelector] = useState(false)
+
   // Aspect ratio selection for generated images
   const [selectedAspectRatios, setSelectedAspectRatios] = useState<ImageAspectRatio[]>([])
   const [platformAspectRatios, setPlatformAspectRatios] = useState<Partial<Record<Platform, ImageAspectRatio>>>({})
@@ -555,13 +561,35 @@ export function JobFormPage() {
       const merged = [...current, ...extracted.filter((k) => !current.includes(k))]
       setValue('keywords', merged.join(', '))
 
-      setKwGenerating(false)
-      setShowKeywordGenerator(false)
-      setKwGenPrompt('')
-      toast({
-        message: `Added ${extracted.length} AI-generated keywords`,
-        type: 'success',
-      })
+      // Generate SEO meta title + description from the keywords
+      try {
+        const metaResponse = await seoApi.generateMetaElements({
+          keywords: merged,
+          topic: watch('topic') || undefined,
+          brand_name: brand?.company_name,
+          number_of_variations: 5,
+        })
+        setMetaVariations(metaResponse.data.variations)
+        setMetaTitle(metaResponse.data.recommended.meta_title)
+        setMetaDescription(metaResponse.data.recommended.meta_description)
+        setShowMetaSelector(true)
+        setKwGenerating(false)
+        setShowKeywordGenerator(false)
+        setKwGenPrompt('')
+        toast({
+          message: `Added ${extracted.length} AI-generated keywords + ${metaResponse.data.variations.length} meta variations`,
+          type: 'success',
+        })
+      } catch (metaErr) {
+        setKwGenerating(false)
+        setShowKeywordGenerator(false)
+        setKwGenPrompt('')
+        toast({
+          message: `Added ${extracted.length} keywords. Meta generation failed.`,
+          type: 'info',
+        })
+      }
+      return
     } catch {
       setKwGenerating(false)
       toast({ message: 'Failed to generate keywords', type: 'error' })
@@ -633,6 +661,8 @@ export function JobFormPage() {
       keywords,
       image_description: data.image_description,
       platforms: data.platforms,
+      meta_title: metaTitle || undefined,
+      meta_description: metaDescription || undefined,
       use_references: jobType === 'blog' ? false : data.use_references,
       reference_image_ids: jobType === 'blog' ? [] : selectedReferenceIds,
       // Cap at the backend storage limit (200k chars); the file itself is
@@ -897,6 +927,52 @@ export function JobFormPage() {
               </div>
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Optional: Keywords to include for SEO and Meta Ads targeting.</p>
             </div>
+
+            {/* SEO Meta Elements Display */}
+            {(metaTitle || metaDescription) && (
+              <div className="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-semibold text-primary-800 dark:text-primary-200 flex items-center gap-2">
+                    <Sparkles className="h-5 w-5" />
+                    SEO Meta Elements
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => setShowMetaSelector(true)}
+                    className="text-xs text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-200"
+                  >
+                    Choose different variation
+                  </button>
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wider">Meta Title</label>
+                  <input
+                    value={metaTitle}
+                    onChange={(e) => setMetaTitle(e.target.value)}
+                    disabled={isSubmitting}
+                    className="input text-sm"
+                    maxLength={60}
+                  />
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {metaTitle.length}/60 characters
+                  </p>
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wider">Meta Description</label>
+                  <textarea
+                    value={metaDescription}
+                    onChange={(e) => setMetaDescription(e.target.value)}
+                    disabled={isSubmitting}
+                    rows={2}
+                    className="input text-sm"
+                    maxLength={160}
+                  />
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {metaDescription.length}/160 characters
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* AI Keyword Generator Modal */}
@@ -968,6 +1044,79 @@ export function JobFormPage() {
             </div>
           )}
 
+          {/* SEO Meta Selector Modal */}
+          {showMetaSelector && (
+            <div className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+              <div className="bg-white dark:bg-gray-900 rounded-xl shadow-xl max-w-lg w-full overflow-hidden">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                  <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Choose SEO Meta Variation</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowMetaSelector(false)}
+                    className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="p-6 space-y-4">
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                    Select the meta title and description you want to use. You can edit them below.
+                  </p>
+                  {metaVariations.map((variation, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => {
+                        setMetaTitle(variation.meta_title)
+                        setMetaDescription(variation.meta_description)
+                        setShowMetaSelector(false)
+                      }}
+                      className={clsx(
+                        'p-3 rounded-lg border cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors',
+                        metaTitle === variation.meta_title && metaDescription === variation.meta_description
+                          ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/40'
+                          : 'border-gray-200 dark:border-gray-700'
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wider">
+                            Variation {idx + 1}
+                          </div>
+                          <div className="font-medium text-gray-900 dark:text-gray-100">{variation.meta_title}</div>
+                          <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                            {variation.meta_description}
+                          </div>
+                        </div>
+                        {metaTitle === variation.meta_title && metaDescription === variation.meta_description && (
+                          <span className="text-primary-500">
+                            ✓ Selected
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  <div className="flex justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-800">
+                    <button
+                      type="button"
+                      onClick={() => setShowMetaSelector(false)}
+                      className="btn-secondary"
+                      disabled={kwGenerating}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowMetaSelector(false)}
+                      className="btn-primary"
+                    >
+                      Use Selected
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          
           <div className="space-y-4 border-t border-gray-200 dark:border-gray-700 pt-6">
             <div>
               <label className="label">Platforms</label>

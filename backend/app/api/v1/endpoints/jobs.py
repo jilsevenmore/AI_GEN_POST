@@ -66,6 +66,8 @@ async def create_job(
         include_logo=job_data.include_logo,
         include_address=job_data.include_address,
         include_company_name=job_data.include_company_name,
+        meta_title=job_data.meta_title,
+        meta_description=job_data.meta_description,
         status=JobStatus.pending,
         progress=0,
         current_step="queued",

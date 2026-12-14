@@ -40,6 +40,8 @@ Brand Context:
 - Tone: {tone}
 - Address: {address}
 
+SEO Keywords to weave in naturally: {keywords}
+
 Reference Images: {reference_info}
 
 Requirements:
@@ -48,6 +50,8 @@ Requirements:
 3. For social posts: Core message that can be adapted
 4. Naturally incorporate brand details
 5. Include the address naturally if relevant
+6. SEO keyword integration: Place the primary SEO keyword in the first 100 words, in at least one H2 heading, and naturally throughout (1-2% density). Do not stuff keywords — keep it readable and human.
+7. For blogs: Use proper H1 > H2 > H3 heading structure
 
 Return ONLY the written content as plain text (no JSON, no markdown unless requested)."""
 
@@ -77,6 +81,7 @@ async def generate_text_node(state: GenerationState) -> GenerationState:
         "tone": brand.tone or "professional",
         "address": brand.address or "N/A",
         "reference_info": ref_info,
+        "keywords": ", ".join(job.keywords) if job.keywords else "none specified",
     }
     
     router = get_model_router()
@@ -104,7 +109,60 @@ async def generate_text_node(state: GenerationState) -> GenerationState:
             state.generated_text = generated  # Base for adaptation
         
         state.model_used_text = "free_or_openai"  # Would track actual model
-        
+
+        # Generate SEO meta title + description from keywords (seomachine Meta Creator logic)
+        try:
+            kw_list = job.keywords if job.keywords else []
+            topic = job.topic or ""
+            brand = brand.company_name or "Your Brand"
+
+            meta_prompt = f"""You are an expert SEO copywriter specializing in meta elements.
+
+Generate exactly ONE SEO meta title and ONE SEO meta description based on the following:
+
+Target keywords: {", ".join(kw_list) if kw_list else "general"}
+Topic: {topic}
+Brand name: {brand}
+
+Requirements:
+- Meta title: 50-60 characters, include primary keyword naturally, compelling for CTR
+- Meta description: 150-160 characters, include primary keyword, clear value proposition
+- Return ONLY valid JSON with this exact structure:
+{{
+  "meta_title": "...",
+  "meta_description": "..."
+}}
+
+Do not include any text outside the JSON block."""
+
+            meta_result = await router.ainvoke(
+                [
+                    SystemMessage(content="You are an expert SEO copywriter."),
+                    HumanMessage(content=meta_prompt),
+                ],
+                require_json=True,
+            )
+            meta_text = meta_result.generations[0].text.strip()
+
+            import json as _json
+            try:
+                parsed = _json.loads(meta_text)
+            except _json.JSONDecodeError:
+                start = meta_text.find("{")
+                end = meta_text.rfind("}") + 1
+                if start != -1 and end > start:
+                    parsed = _json.loads(meta_text[start:end])
+                else:
+                    raise ValueError("No valid JSON in meta response")
+
+            state.meta_title = str(parsed.get("meta_title", ""))[:60] or f"{kw_list[0] if kw_list else topic} | {brand}"
+            state.meta_description = str(parsed.get("meta_description", ""))[:160] or f"Discover {kw_list[0] if kw_list else topic} from {brand}."
+        except Exception as me:
+            logger.warning(f"Meta generation failed, using fallback: {me}")
+            primary_kw = (kw_list[0] if kw_list else (topic or "content")).strip()
+            state.meta_title = f"{primary_kw} | {brand}"[:60]
+            state.meta_description = f"Discover the best {primary_kw} solutions from {brand}."[:160]
+
     except Exception as e:
         logger.error(f"Text generation failed: {e}")
         state.error = f"Text generation failed: {str(e)}"

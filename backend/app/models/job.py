@@ -45,6 +45,8 @@ class Job(Base):
     include_logo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     include_address: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     include_company_name: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    meta_title: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    meta_description: Mapped[str | None] = mapped_column(String(160), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )

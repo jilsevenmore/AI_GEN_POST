@@ -27,6 +27,8 @@ class Content(Base):
     primary_image_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     safety_check_passed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     safety_flags: Mapped[List[str]] = mapped_column(ARRAY(String), default=list, nullable=False)
+    meta_title: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    meta_description: Mapped[str | None] = mapped_column(String(160), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
