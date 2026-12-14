@@ -5,11 +5,12 @@ import { z } from 'zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, useCallback, useEffect } from 'react'
 import { ArrowLeft, Sparkles, Loader2, Image, X, Search, Check, RefreshCw } from 'lucide-react'
-import { jobsApi, libraryApi, seoApi } from '../api/services'
+import { jobsApi, libraryApi, seoApi, brandApi } from '../api/services'
 import type { JobCreate, JobType, Platform, LibraryImageResponse, ImageAspectRatio, SEOKeywordGenerateRequest } from '../api/types'
 import clsx from 'clsx'
 import { useToast } from '../components/Toast'
 import { PlatformIcon } from '../components/PlatformIcon'
+import { AIImagePreview } from '../components/AIImagePreview'
 
 const jobSchema = z.object({
   title: z.string().min(1, 'Title is required').max(1000),
@@ -315,6 +316,19 @@ export function JobFormPage() {
   const [platformAspectRatios, setPlatformAspectRatios] = useState<Partial<Record<Platform, ImageAspectRatio>>>({})
   const allowedAspectRatios = getAllowedAspectRatios(selectedPlatforms || [])
 
+  // Aspect ratio used for the create-page AI image preview.
+  // For blogs (no social platform selected) fall back to Instagram frame
+  // and the blog's chosen aspect ratio.
+  const previewPlatform: Platform =
+    selectedPlatforms?.[0] ?? (jobType === 'blog' ? 'instagram' : undefined) ??
+    'instagram'
+  const previewAspectRatio: ImageAspectRatio | undefined =
+    selectedPlatforms.length === 1 || jobType === 'blog'
+      ? selectedAspectRatios[0] ??
+        PLATFORM_ASPECT_RATIO_CONFIG[previewPlatform].recommended
+      : platformAspectRatios[previewPlatform] ??
+        PLATFORM_ASPECT_RATIO_CONFIG[previewPlatform].recommended
+
   // Smart context-aware default for Include Address (auto-enabled for launch/event/location posts)
   const watchedTitle = watch('title') || ''
   const watchedTopic = watch('topic') || ''
@@ -400,6 +414,14 @@ export function JobFormPage() {
 
   const refImages = refSearchResponse?.data?.images || []
   const refTotalPages = Math.ceil((refSearchResponse?.data?.total || 0) / 12)
+
+  // Brand kit (for personalizing the AI image preview header)
+  const { data: brandResponse } = useQuery({
+    queryKey: ['brand'],
+    queryFn: () => brandApi.get(),
+    retry: false,
+  })
+  const brand = brandResponse?.data
 
   const handlePlatformToggle = (platform: Platform) => {
     const current = selectedPlatforms || []
@@ -1260,6 +1282,33 @@ export function JobFormPage() {
             </li>
           </ol>
         </div>
+
+        {generateImage && (selectedPlatforms.length > 0 || jobType === 'blog') && (
+          <div className="card p-5 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-3">
+            <div className="flex items-center gap-2">
+              <Image className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+              <h4 className="font-semibold text-gray-900 dark:text-gray-100 text-sm">
+                AI Image Preview
+              </h4>
+            </div>
+            {previewAspectRatio ? (
+              <AIImagePreview
+                platform={previewPlatform!}
+                aspectRatio={previewAspectRatio}
+                brandName={brand?.company_name}
+                brandLogoUrl={brand?.logo_url}
+                imageDescription={watch('image_description') || undefined}
+              />
+            ) : (
+              <div className="rounded-lg border border-dashed border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 px-4 py-4 text-center">
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Select an aspect ratio above to see how your generated image
+                  will look.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="card p-5 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-3">
           <h4 className="font-semibold text-gray-900 dark:text-gray-100 text-sm">Tips for Great Results</h4>
