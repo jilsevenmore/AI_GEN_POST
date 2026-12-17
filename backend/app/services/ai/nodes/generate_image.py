@@ -368,6 +368,27 @@ async def _call_sunburst_api(
 
             result = response.json()
 
+            # DEBUG: Log raw response keys to find where token usage lives
+            logger.debug(
+                "Sunburst raw response keys: %s",
+                list(result.keys()),
+                extra={"sunburst_debug_response": result},
+            )
+
+            # Extract token usage for cost tracking (OpenAI image API returns usage field)
+            usage = result.get("usage", {}) or {}
+            # Also check common alternative field names
+            if not usage:
+                usage = result.get("token_usage", {}) or {}
+            if not usage:
+                usage = result.get("usage_info", {}) or {}
+            input_tokens = usage.get("input_tokens", 0)
+            output_tokens = usage.get("output_tokens", 0)
+            total_tokens = usage.get("total_tokens", input_tokens + output_tokens)
+
+            # Estimate cost: image input $8/1M tokens, image output $30/1M tokens (Standard)
+            estimated_cost_usd = (input_tokens * 8.0 + output_tokens * 30.0) / 1_000_000
+
             # Handle different response formats (url or b64_json)
             data_item = result.get("data", [{}])[0]
             image_url = data_item.get("url")
@@ -388,6 +409,10 @@ async def _call_sunburst_api(
                 sunburst_model,
                 response=f"image_url={image_url}",
                 latency_ms=(time.perf_counter() - start) * 1000,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                total_tokens=total_tokens,
+                estimated_cost_usd=estimated_cost_usd,
             )
             return image_url
         except Exception as e:
@@ -456,6 +481,27 @@ async def _call_sunburst_edits(
             data_item = result.get("data", [{}])[0]
             image_url = data_item.get("url")
 
+            # DEBUG: Log raw response keys to find where token usage lives
+            logger.debug(
+                "Sunburst edits raw response keys: %s",
+                list(result.keys()),
+                extra={"sunburst_debug_response": result},
+            )
+
+            # Extract token usage for cost tracking (OpenAI image API returns usage field)
+            usage = result.get("usage", {}) or {}
+            # Also check common alternative field names
+            if not usage:
+                usage = result.get("token_usage", {}) or {}
+            if not usage:
+                usage = result.get("usage_info", {}) or {}
+            input_tokens = usage.get("input_tokens", 0)
+            output_tokens = usage.get("output_tokens", 0)
+            total_tokens = usage.get("total_tokens", input_tokens + output_tokens)
+
+            # Estimate cost: image input $8/1M tokens, image output $30/1M tokens (Standard)
+            estimated_cost_usd = (input_tokens * 8.0 + output_tokens * 30.0) / 1_000_000
+
             if not image_url:
                 b64_json = data_item.get("b64_json")
                 if b64_json:
@@ -470,6 +516,10 @@ async def _call_sunburst_edits(
                 sunburst_model,
                 response=f"image_url={image_url}",
                 latency_ms=(time.perf_counter() - start) * 1000,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                total_tokens=total_tokens,
+                estimated_cost_usd=estimated_cost_usd,
             )
             return image_url
         except Exception as e:

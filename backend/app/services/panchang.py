@@ -145,7 +145,13 @@ def get_international_holidays(
 
     for country in countries:
         try:
-            country_holidays = holidays.country_holidays(country, years=years)
+            # observed=False keeps only the official statutory date of each
+            # holiday and drops the shifted repeats (e.g. "Day after New
+            # Year's Day (observed)" on Mon Jan 4 when Jan 2 falls on a
+            # weekend), so the calendar shows one entry per holiday.
+            country_holidays = holidays.country_holidays(
+                country, years=years, observed=False
+            )
             for dt, name in country_holidays.items():
                 if start_date <= dt <= end_date:
                     events.append(

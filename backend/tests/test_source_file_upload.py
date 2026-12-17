@@ -579,3 +579,20 @@ async def test_extract_source_text_endpoint_rejects_unsupported_extension():
         await extract_source_text(file=upload_file, current_user=user, current_company=company)
     assert exc_info.value.status_code == 400
     assert "Unsupported file type" in exc_info.value.detail
+
+
+def test_sanitize_text_removes_null_bytes():
+    """Embedded NUL bytes (0x00) are stripped so PostgreSQL TEXT insert
+    does not raise asyncpg CharacterNotInRepertoireError."""
+    from app.services.source_extractor import sanitize_text, extract_text_from_source_file
+
+    assert sanitize_text("ab\x00cd") == "abcd"
+    assert sanitize_text(None) is None
+    assert sanitize_text("a\nb\r\tc") == "a\nb\r\tc"
+    assert sanitize_text("a\x01b\x0bc") == "abc"
+    assert sanitize_text("") == ""
+
+    # Full extraction path: NUL-bearing txt yields clean, NUL-free text
+    text = extract_text_from_source_file("notes.txt", "he\x00llo\nkeep me".encode("utf-8"))
+    assert "\x00" not in text
+    assert "hello" in text and "keep me" in text

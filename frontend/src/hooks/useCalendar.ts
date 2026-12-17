@@ -113,11 +113,11 @@ export function useCalendar(): UseCalendarReturn {
   }, [fetchEvents])
 
   const syncIndian = useCallback(
-    async (months = 12) => {
+    async (months = 12, startDate?: string) => {
       setLoading(true)
       setError(null)
       try {
-        const response = await calendarApi.syncIndian(months)
+        const response = await calendarApi.syncIndian(months, undefined, startDate)
         const data = response.data
         await fetchEvents()
         return data

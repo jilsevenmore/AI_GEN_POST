@@ -159,10 +159,16 @@ export function ForgotPasswordPage() {
                   Check your inbox for the 6-digit reset code.
                 </p>
 
-                <div className="mt-8 text-center">
+                <div className="mt-8 text-center space-y-3">
+                  <Link
+                    to="/reset-password"
+                    className="btn-primary w-full py-2.5"
+                  >
+                    Reset password
+                  </Link>
                   <Link
                     to="/login"
-                    className="btn-primary w-full py-2.5"
+                    className="btn-secondary w-full py-2.5"
                   >
                     Back to sign in
                   </Link>

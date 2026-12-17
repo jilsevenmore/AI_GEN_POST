@@ -228,6 +228,10 @@ def log_llm_response(
     response: Optional[str] = None,
     latency_ms: Optional[float] = None,
     request_id: Optional[str] = None,
+    input_tokens: Optional[int] = None,
+    output_tokens: Optional[int] = None,
+    total_tokens: Optional[int] = None,
+    estimated_cost_usd: Optional[float] = None,
     extra: Optional[dict[str, Any]] = None,
 ) -> None:
     """Log an LLM response after it completes."""
@@ -242,6 +246,14 @@ def log_llm_response(
         fields["latency_ms"] = round(latency_ms, 2)
     if request_id:
         fields["request_id"] = request_id
+    if input_tokens is not None:
+        fields["input_tokens"] = input_tokens
+    if output_tokens is not None:
+        fields["output_tokens"] = output_tokens
+    if total_tokens is not None:
+        fields["total_tokens"] = total_tokens
+    if estimated_cost_usd is not None:
+        fields["estimated_cost_usd"] = round(estimated_cost_usd, 6)
     if extra:
         fields.update(extra)
     _llm_logger.info(

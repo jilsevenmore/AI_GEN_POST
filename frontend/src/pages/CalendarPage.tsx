@@ -149,7 +149,12 @@ export function CalendarPage() {
     filteredEvents.forEach((ev) => {
       const key = ev.start_date
       const list = map.get(key) ?? []
-      list.push(ev)
+      // Dedupe same-date same-title events (e.g. duplicate "Day after New Year's Day"
+      // observed entries, or multiple international holidays sharing one date/title)
+      const alreadyHas = list.some((e) => e.title === ev.title)
+      if (!alreadyHas) {
+        list.push(ev)
+      }
       map.set(key, list)
     })
     return map
@@ -189,7 +194,16 @@ export function CalendarPage() {
       }
     >()
 
+    // Safety dedup set for same-date same-title events
+    const seenDupes = new Set<string>()
+
     for (const ev of upcomingEvents) {
+      // Safety dedup: skip exact same-date same-title duplicates that may slip
+      // through occasion-key normalization (e.g. "(observed)" variants)
+      const dupKey = `${ev.start_date}::${ev.title}`
+      if (seenDupes.has(dupKey)) continue
+      seenDupes.add(dupKey)
+
       const timeKey = ev.is_all_day || !ev.start_time ? 'all-day' : ev.start_time
       const occasionKey = normalizeOccasionKey(ev.festival_name || ev.title)
       const groupKey = `${ev.start_date}::${timeKey}::${occasionKey}`
@@ -500,7 +514,7 @@ export function CalendarPage() {
 
             <button
               type="button"
-              onClick={() => syncIndian(12)}
+              onClick={() => syncIndian(12, format(startOfMonth(selectedDate), 'yyyy-MM-dd'))}
               disabled={loading}
               className="btn-secondary text-xs px-3 py-1.5 gap-1.5 rounded-lg"
               title="Sync Gujarati & Hindi Panchang"
