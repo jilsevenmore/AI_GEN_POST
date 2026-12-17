@@ -140,7 +140,7 @@ async def sync_google(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     days_ahead: int = Query(default=365, ge=1, le=730),
-    days_back: int = Query(default=90, ge=0, le=365),
+    days_back: int = Query(default=365, ge=0, le=365),
 ):
     """Manually sync Google Calendar events for the current user."""
     result = await db.execute(
@@ -174,10 +174,12 @@ async def sync_indian(
     db: AsyncSession = Depends(get_db),
     months: int = Query(default=12, ge=1, le=24),
     sources: Optional[str] = Query(default=None),
+    start_date: Optional[date] = Query(default=None),
 ):
     """Generate Gujarati/Hindi panchang events for the current user.
 
     `sources` accepts a comma-separated string, e.g. ?sources=gujarati,hindi
+    `start_date` accepts YYYY-MM-DD, defaults to today
     """
     sources_list: Optional[List[str]] = None
     if sources:
@@ -185,7 +187,7 @@ async def sync_indian(
 
     try:
         count = await sync_indian_events_for_user(
-            db, current_user.id, months=months, sources=sources_list
+            db, current_user.id, start_date=start_date, months=months, sources=sources_list
         )
         await db.commit()
     except Exception as exc:

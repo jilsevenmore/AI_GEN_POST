@@ -251,8 +251,26 @@ def strip_calendar_boilerplate(text: str | None) -> str:
     return "\n".join(lines).strip()
 
 
+def sanitize_text(text: str | None) -> str | None:
+    """Remove NUL bytes and other control characters that PostgreSQL text
+    columns cannot store (NUL / 0x00 is invalid in UTF-8 text and raises
+    asyncpg CharacterNotInRepertoireError on insert) or that would corrupt
+    LLM prompts. Preserves normal whitespace (\\n, \\r, \\t).
+
+    Applied to every piece of extracted source-document text so a document
+    containing embedded NUL bytes (common from PDF/DOCX/PPTX extraction)
+    can still be stored and used as generation context.
+    """
+    if text is None:
+        return None
+    cleaned = text.replace("\x00", "")
+    cleaned = "".join(ch for ch in cleaned if ch in "\n\r\t" or ord(ch) >= 0x20)
+    return cleaned
+
+
 def _normalize_text(text: str) -> str:
-    lines = [line.rstrip() for line in (text or "").splitlines()]
+    text = sanitize_text(text) or ""
+    lines = [line.rstrip() for line in text.splitlines()]
     normalized = "\n".join(lines)
     normalized = re.sub(r"\n{3,}", "\n\n", normalized)
     return normalized.strip()

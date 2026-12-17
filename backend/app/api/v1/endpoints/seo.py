@@ -20,6 +20,8 @@ from app.schemas.seo import (
     SEOKeywordGenerateRequest,
     SEOKeywordGenerateResponse,
     SEOContentListItem,
+    SEOMetaGenerateRequest,
+    SEOMetaGenerateResponse,
 )
 from app.services.seo_service import SEOService
 
@@ -180,6 +182,33 @@ async def generate_seo_keywords_from_text(
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to generate keywords: {str(e)}")
+
+
+@router.post("/generate-meta", response_model=SEOMetaGenerateResponse)
+async def generate_seo_meta_elements(
+    request: SEOMetaGenerateRequest,
+    current_company = Depends(get_current_company),
+    db: AsyncSession = Depends(get_db),
+):
+    """Generate SEO meta title and description variations from keywords.
+
+    Mirrors seomachine's Meta Creator agent: produces multiple meta title
+    (50-60 chars) and meta description (150-160 chars) variations, each
+    incorporating the target keywords naturally.
+    """
+    service = SEOService(db)
+    try:
+        result = await service.generate_meta_elements(
+            keywords=request.keywords,
+            topic=request.topic,
+            brand_name=request.brand_name,
+            number_of_variations=request.number_of_variations or 5,
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500, detail=f"Failed to generate meta elements: {str(e)}"
+        )
+    return SEOMetaGenerateResponse(**result)
 
 
 @router.get("/{content_id}/keywords", response_model=List[SEOKeywordResponse])

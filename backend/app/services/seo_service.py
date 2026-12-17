@@ -375,6 +375,146 @@ Instructions:
 
         return keywords[:number_of_keywords]
 
+    async def generate_meta_elements(
+        self,
+        keywords: List[str],
+        topic: Optional[str] = None,
+        brand_name: Optional[str] = None,
+        number_of_variations: int = 5,
+    ) -> Dict[str, Any]:
+        """Generate SEO meta title and description variations from keywords.
+
+        Mirrors seomachine's Meta Creator agent: 5 meta title variations
+        (50-60 chars) and 5 meta description variations (150-160 chars),
+        each incorporating the primary keyword naturally.
+        """
+        import json as _json
+
+        number_of_variations = max(1, min(number_of_variations or 5, 10))
+        keyword_list = ", ".join(keywords[:25]) if keywords else "general"
+        brand = brand_name or "Your Brand"
+
+        meta_prompt = f"""You are an expert SEO copywriter specializing in meta elements.
+
+Generate {number_of_variations} variations of SEO meta title and meta description based on the following:
+
+Target keywords: {keyword_list}
+Topic: {topic or "General content"}
+Brand name: {brand}
+
+Requirements:
+- Meta title: 50-60 characters, include primary keyword naturally, compelling for CTR
+- Meta description: 150-160 characters, include primary keyword, clear value proposition
+- Each variation should be unique but relevant to the keywords
+- Return ONLY valid JSON with this exact structure:
+{{
+  "variations": [
+    {{"meta_title": "...", "meta_description": "..."}},
+    ...
+  ],
+  "recommended": {{"meta_title": "...", "meta_description": "..."}}
+}}
+
+Do not include any text outside the JSON block."""
+
+        try:
+            router = get_model_router()
+            result = await router.ainvoke(
+                [
+                    SystemMessage(content="You are an expert SEO copywriter."),
+                    HumanMessage(content=meta_prompt),
+                ],
+                require_json=True,
+            )
+            content_text = result.generations[0].text
+
+            if not content_text or not content_text.strip():
+                return self._fallback_meta_elements(
+                    keywords, topic, brand, number_of_variations
+                )
+
+            try:
+                parsed = _json.loads(content_text)
+            except _json.JSONDecodeError:
+                start = content_text.find("{")
+                end = content_text.rfind("}") + 1
+                if start != -1 and end > start:
+                    parsed = _json.loads(content_text[start:end])
+                else:
+                    return self._fallback_meta_elements(
+                        keywords, topic, brand, number_of_variations
+                    )
+
+            variations: List[Dict[str, str]] = []
+            for v in parsed.get("variations", [])[:number_of_variations]:
+                variations.append(
+                    {
+                        "meta_title": str(v.get("meta_title", ""))[:60],
+                        "meta_description": str(v.get("meta_description", ""))[:160],
+                    }
+                )
+
+            if not variations:
+                return self._fallback_meta_elements(
+                    keywords, topic, brand, number_of_variations
+                )
+
+            recommended = parsed.get("recommended", variations[0])
+
+            return {
+                "variations": variations,
+                "recommended": {
+                    "meta_title": str(
+                        recommended.get("meta_title", variations[0]["meta_title"])
+                    )[:60],
+                    "meta_description": str(
+                        recommended.get(
+                            "meta_description", variations[0]["meta_description"]
+                        )
+                    )[:160],
+                },
+            }
+
+        except Exception as e:
+            logger.warning(f"AI meta generation error: {e}")
+            return self._fallback_meta_elements(
+                keywords, topic, brand, number_of_variations
+            )
+
+    @staticmethod
+    def _fallback_meta_elements(
+        keywords: List[str],
+        topic: Optional[str],
+        brand_name: str,
+        number_of_variations: int,
+    ) -> Dict[str, Any]:
+        """Fallback meta elements when AI is unavailable."""
+        primary_kw = (keywords[0] if keywords else (topic or "content")).strip()
+        brand = brand_name or "Your Brand"
+
+        templates = [
+            (f"{primary_kw} | {brand}", f"Discover the best {primary_kw} solutions. Expert insights and actionable advice."),
+            (f"{primary_kw} Guide | {brand}", f"Learn everything about {primary_kw}. Comprehensive guide from {brand}."),
+            (f"Best {primary_kw} | {brand}", f"Top-rated {primary_kw} services. Quality results from {brand}. Get started today."),
+            (f"{primary_kw} Tips & Strategies | {brand}", f"Proven {primary_kw} strategies that work. Expert tips from {brand}."),
+            (f"{primary_kw} Solutions | {brand}", f"Professional {primary_kw} solutions tailored for you. Trusted by {brand}."),
+        ]
+
+        variations = []
+        for i in range(number_of_variations):
+            title, desc = templates[i % len(templates)]
+            variations.append(
+                {"meta_title": title[:60], "meta_description": desc[:160]}
+            )
+
+        return {
+            "variations": variations,
+            "recommended": variations[0] if variations else {
+                "meta_title": f"{primary_kw} | {brand}",
+                "meta_description": f"Discover the best {primary_kw} solutions from {brand}.",
+            },
+        }
+
     async def get_keywords_for_content(self, content_id: UUID) -> List[SEOKeyword]:
         """Get all SEO keywords for a content item."""
         result = await self.db.execute(

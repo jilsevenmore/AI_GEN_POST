@@ -121,6 +121,10 @@ class Settings(BaseSettings):
     # CORS
     CORS_ORIGINS: List[str] = ["http://localhost:5173", "http://localhost:3000"]
 
+    # Public base URL for serving locally stored files (e.g. brand logos)
+    # Set this to your publicly accessible backend URL (e.g. http://localhost:8000)
+    PUBLIC_BASE_URL: str = "http://localhost:8000"
+
     # Feature flags
     ENABLE_IMAGE_LIBRARY: bool = True
     ENABLE_BRAND_KIT: bool = True
@@ -128,9 +132,12 @@ class Settings(BaseSettings):
     ENABLE_FREE_MODELS_FIRST: bool = True
     ENABLE_SAFETY_CHECK: bool = False
 
-    # Email (Password Reset) - Free mailer compatible
-    # Set SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS in .env to send real emails.
-    # In development, emails are logged to console + reset_codes.log file.
+    # Email (Password Reset)
+    # Prefer Brevo API (set BREVO_API_KEY). Otherwise SMTP can be used via
+    # SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS. If neither is configured, dev
+    # mode logs the reset code to console + reset_codes.log instead of sending.
+    BREVO_API_KEY: Optional[str] = None
+    BREVO_BASE_URL: str = "https://api.brevo.com/v3"
     SMTP_HOST: Optional[str] = None
     SMTP_PORT: int = 587
     SMTP_USER: Optional[str] = None

@@ -166,6 +166,8 @@ class GenerationState(BaseModel):
     # Output
     final_content_id: Optional[UUID] = None
     completed_at: Optional[datetime] = None
+    meta_title: Optional[str] = None
+    meta_description: Optional[str] = None
     
     # Metadata
     model_used_text: Optional[str] = None

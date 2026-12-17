@@ -1,6 +1,9 @@
 import base64
+import logging
 import uuid
 from pathlib import Path
+from io import BytesIO
+from collections import Counter
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,7 +11,9 @@ from sqlalchemy import select
 from uuid import UUID
 from datetime import datetime, timezone
 from typing import Optional
+from PIL import Image
 from app.db.session import get_db
+from app.core.config import get_settings
 from app.schemas.common import (
     BrandKitCreate, BrandKitUpdate, BrandKitResponse
 )
@@ -17,8 +22,59 @@ from app.models.brand_kit import BrandKit
 from app.services.brand_kit import composite_brand_elements, BrandKitService
 from app.services.cloudinary_service import upload_image_to_cloudinary
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 LOCAL_LOGO_DIR = Path(__file__).resolve().parents[4] / "uploads" / "logos"
+
+
+def _extract_dominant_colors_from_bytes(image_bytes: bytes, num_colors: int = 2) -> list[str]:
+    """Extract dominant hex colors from an image using PIL color quantization.
+
+    Resizes for speed, quantizes to a small palette, and returns the most
+    frequent brand-relevant colors as #RRGGBB strings.
+    """
+    try:
+        img = Image.open(BytesIO(image_bytes)).convert("RGB")
+        # Resize down for faster processing while preserving color distribution
+        img = img.resize((150, 150))
+        # Quantize to a small palette (max 16 colors) to cluster similar shades
+        quantized = img.quantize(colors=16, method=Image.MEDIANCUT)
+        palette = quantized.getpalette()
+        if palette is None:
+            return []
+        # Get color counts from the quantized image
+        color_counts = quantized.getcolors(maxcolors=256)
+        if not color_counts:
+            return []
+
+        # Convert palette indices to RGB and sort by frequency
+        ranked = []
+        for count, palette_index in color_counts:
+            r = palette[palette_index * 3]
+            g = palette[palette_index * 3 + 1]
+            b = palette[palette_index * 3 + 2]
+            # Skip near-white and near-black as they are rarely useful brand colors
+            if r > 245 and g > 245 and b > 245:
+                continue
+            if r < 15 and g < 15 and b < 15:
+                continue
+            hex_color = "#{:02x}{:02x}{:02x}".format(r, g, b)
+            ranked.append((count, hex_color))
+
+        # Deduplicate while preserving order
+        seen = set()
+        unique_colors = []
+        for _, hex_color in ranked:
+            if hex_color not in seen:
+                seen.add(hex_color)
+                unique_colors.append(hex_color)
+            if len(unique_colors) >= num_colors:
+                break
+
+        return unique_colors
+    except Exception:
+        return []
 
 
 @router.get("", response_model=BrandKitResponse)
@@ -130,6 +186,8 @@ async def upload_logo(
         ext = ".png"
     safe_filename = f"logo_{uuid.uuid4().hex[:8]}{ext}"
 
+    settings = get_settings()
+    base_url = settings.PUBLIC_BASE_URL.rstrip("/")
     logo_url: Optional[str] = None
     try:
         b64 = base64.b64encode(content).decode("ascii")
@@ -139,13 +197,37 @@ async def upload_logo(
             folder=f"brand_kits/{current_company.id}/logos",
             public_id=safe_filename.rsplit(".", 1)[0],
         )
-    except Exception:
+        logger.info(f"Logo uploaded to Cloudinary: {logo_url}")
+    except Exception as e:
+        logger.warning(f"Cloudinary upload failed, falling back to local storage: {e}")
         # Fallback to local file storage when Cloudinary is not configured or unreachable
-        company_dir = LOCAL_LOGO_DIR / str(current_company.id)
-        company_dir.mkdir(parents=True, exist_ok=True)
-        dest = company_dir / safe_filename
-        dest.write_bytes(content)
-        logo_url = f"/api/v1/brand/logo/{current_company.id}/{safe_filename}"
+        try:
+            company_dir = LOCAL_LOGO_DIR / str(current_company.id)
+            company_dir.mkdir(parents=True, exist_ok=True)
+            dest = company_dir / safe_filename
+            dest.write_bytes(content)
+            logo_url = f"{base_url}/api/v1/brand/logo/{current_company.id}/{safe_filename}"
+            logger.info(f"Logo saved locally: {logo_url}")
+        except Exception as local_err:
+            logger.error(f"Local logo storage also failed: {local_err}")
+            raise HTTPException(
+                status_code=500,
+                detail="Failed to store logo. Cloudinary and local storage both unavailable.",
+            )
+
+    # Extract dominant brand colors from the uploaded logo and auto-populate
+    # primary_color / secondary_color if not already set.
+    extracted_colors = _extract_dominant_colors_from_bytes(content, num_colors=2)
+    if extracted_colors:
+        if not brand_kit.primary_color:
+            brand_kit.primary_color = extracted_colors[0]
+        if len(extracted_colors) > 1 and not brand_kit.secondary_color:
+            brand_kit.secondary_color = extracted_colors[1]
+        logger.info(
+            "Auto-extracted brand colors from logo: primary=%s, secondary=%s",
+            brand_kit.primary_color,
+            brand_kit.secondary_color,
+        )
 
     brand_kit.logo_url = logo_url
     brand_kit.updated_at = datetime.now(timezone.utc)

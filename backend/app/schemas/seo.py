@@ -69,3 +69,24 @@ class SEOContentListItem(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class SEOMetaElementBase(BaseModel):
+    meta_title: str = Field(..., min_length=1, max_length=60)
+    meta_description: str = Field(..., min_length=1, max_length=160)
+
+
+class SEOMetaGenerateRequest(BaseModel):
+    content_id: Optional[UUID] = None
+    keywords: List[str] = Field(default_factory=list)
+    topic: Optional[str] = None
+    brand_name: Optional[str] = None
+    number_of_variations: Optional[int] = Field(default=5, ge=1, le=10)
+
+
+class SEOMetaGenerateResponse(BaseModel):
+    variations: List[SEOMetaElementBase]
+    recommended: SEOMetaElementBase
+
+    class Config:
+        from_attributes = True

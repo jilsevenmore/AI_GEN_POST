@@ -107,7 +107,7 @@ async def sync_google_events_for_user(
     user_id: UUID,
     connection: UserCalendarConnection,
     days_ahead: int = 365,
-    days_back: int = 90,
+    days_back: int = 365,
 ) -> int:
     """Fetch Google Calendar events across all user calendars and upsert them into calendar_events."""
     access_token = decrypt_token(connection.access_token_encrypted)
@@ -156,6 +156,9 @@ async def sync_google_events_for_user(
 
     count = 0
     now = datetime.now(timezone.utc)
+    sync_start = (now - timedelta(days=days_back)).date()
+    sync_end = (now + timedelta(days=days_ahead)).date()
+
     for cal, ev in raw_pairs:
         if ev.get("status") == "cancelled":
             continue
@@ -177,6 +180,9 @@ async def sync_google_events_for_user(
 
         cal_id = cal.get("id", "primary")
         raw_ev_id = ev.get("id")
+
+        # Google Calendar API with singleEvents=true already returns expanded recurring events
+        # for the requested time window. Just use the dates directly.
         source_event_id = raw_ev_id if (cal.get("primary") or cal_id == "primary") else f"{cal_id}:{raw_ev_id}"
 
         event_data = {

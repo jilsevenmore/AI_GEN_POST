@@ -23,8 +23,10 @@ from app.services.ai.nodes.generate_image import (
 from app.services.ai.state import JobInput, BrandKitData
 from app.services.source_extractor import (
     extract_text_from_source_file,
+    sanitize_text,
     validate_source_upload,
 )
+from app.services.seo_service import SEOService
 
 router = APIRouter()
 
@@ -57,7 +59,7 @@ async def create_job(
         platforms=platform_values,
         use_references=job_data.use_references,
         reference_image_ids=job_data.reference_image_ids,
-        source_context_text=job_data.source_context,
+        source_context_text=sanitize_text(job_data.source_context),
         instagram_post_type=job_data.instagram_post_type,
         instagram_cover_image_url=job_data.instagram_cover_image_url,
         aspect_ratios=filtered_ratios,
@@ -66,6 +68,8 @@ async def create_job(
         include_logo=job_data.include_logo,
         include_address=job_data.include_address,
         include_company_name=job_data.include_company_name,
+        meta_title=job_data.meta_title,
+        meta_description=job_data.meta_description,
         status=JobStatus.pending,
         progress=0,
         current_step="queued",
@@ -73,7 +77,28 @@ async def create_job(
     db.add(job)
     await db.commit()
     await db.refresh(job)
-    
+
+    # Auto-generate SEO keywords if none were provided, so the user
+    # doesn't have to click the "AI Generate" button manually.
+    if not job_data.keywords:
+        try:
+            seo_service = SEOService(db)
+            ai_result = await seo_service._generate_ai_keywords(
+                combined_text=job_data.topic,
+                audience=job_data.audience or "general audience",
+                platforms=platform_values or ["instagram", "facebook"],
+                number_of_keywords=25,
+            )
+            if ai_result:
+                job.keywords = ai_result[:25]
+                job_data.keywords = ai_result[:25]  # sync for JobInput below
+                await db.commit()
+                await db.refresh(job)
+        except Exception:
+            # If auto-generation fails, continue without keywords —
+            # the generation flow can still proceed.
+            pass
+
     # Get brand kit for AI generation
     brand_result = await db.execute(
         select(BrandKit).where(BrandKit.company_id == current_company.id)

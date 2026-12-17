@@ -12,6 +12,7 @@ import type {
   QuotaResponse,
   SEOKeywordResponse, SEOKeywordCreate, SEOKeywordUpdate,
   SEOKeywordGenerateRequest, SEOKeywordGenerateResponse, SEOContentListItem,
+  SEOMetaGenerateRequest, SEOMetaGenerateResponse,
   CalendarSource, CalendarEventType, GoogleAuthUrlResponse,
   CalendarEventListResponse, CalendarSyncResponse,
 } from './types'
@@ -177,8 +178,8 @@ export const calendarApi = {
   }) => api.get<CalendarEventListResponse>('/calendar/events', { params }),
   syncGoogle: (days_ahead?: number) =>
     api.post<CalendarSyncResponse>('/calendar/sync/google', {}, { params: { days_ahead } }),
-  syncIndian: (months?: number, sources?: string[]) =>
-    api.post<CalendarSyncResponse>('/calendar/sync/indian', {}, { params: { months, sources } }),
+  syncIndian: (months?: number, sources?: string[], startDate?: string) =>
+    api.post<CalendarSyncResponse>('/calendar/sync/indian', {}, { params: { months, sources, start_date: startDate } }),
   listConnections: () => api.get<{ id: string; provider: string; calendar_id: string; is_active: boolean; synced_at?: string; created_at: string }[]>('/calendar/connections'),
 }
 
@@ -198,5 +199,7 @@ export const seoApi = {
     api.patch<SEOKeywordResponse>(`/seo/keywords/${keywordId}`, data),
   deleteKeyword: (keywordId: string) =>
     api.delete(`/seo/keywords/${keywordId}`),
+  generateMetaElements: (data: SEOMetaGenerateRequest) =>
+    api.post<SEOMetaGenerateResponse>('/seo/generate-meta', data),
 }
 

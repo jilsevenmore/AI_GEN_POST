@@ -116,6 +116,8 @@ export interface JobCreate {
   include_logo?: boolean
   include_address?: boolean
   include_company_name?: boolean
+  meta_title?: string
+  meta_description?: string
 }
 
 export interface JobResponse extends IDMixin, TimestampMixin {
@@ -144,6 +146,8 @@ export interface JobResponse extends IDMixin, TimestampMixin {
   include_logo?: boolean
   include_address?: boolean
   include_company_name?: boolean
+  meta_title?: string
+  meta_description?: string
 }
 
 export interface JobListResponse {
@@ -198,6 +202,8 @@ export interface ContentResponse extends IDMixin, TimestampMixin {
   primary_image_id?: UUID
   safety_check_passed: boolean
   safety_flags: string[]
+  meta_title?: string
+  meta_description?: string
 }
 
 // Review
@@ -525,6 +531,25 @@ export interface SEOContentListItem {
   created_at: string
   hashtags: string[]
   keyword_count: number
+}
+
+// SEO Meta Elements (title + description) generated from keywords
+export interface SEOMetaElementBase {
+  meta_title: string
+  meta_description: string
+}
+
+export interface SEOMetaGenerateRequest {
+  content_id?: UUID
+  keywords: string[]
+  topic?: string
+  brand_name?: string
+  number_of_variations?: number
+}
+
+export interface SEOMetaGenerateResponse {
+  variations: SEOMetaElementBase[]
+  recommended: SEOMetaElementBase
 }
 
 

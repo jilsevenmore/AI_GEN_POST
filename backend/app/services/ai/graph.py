@@ -346,6 +346,8 @@ async def _save_results(state: GenerationState, db, company_id) -> None:
         content.primary_image_id = primary_img_id
         content.safety_check_passed = state.safety_check_passed
         content.safety_flags = state.safety_flags
+        content.meta_title = state.meta_title
+        content.meta_description = state.meta_description
     else:
         content = Content(
             id=uuid4(),
@@ -359,6 +361,8 @@ async def _save_results(state: GenerationState, db, company_id) -> None:
             primary_image_id=primary_img_id,
             safety_check_passed=state.safety_check_passed,
             safety_flags=state.safety_flags,
+            meta_title=state.meta_title,
+            meta_description=state.meta_description,
         )
         db.add(content)
     
